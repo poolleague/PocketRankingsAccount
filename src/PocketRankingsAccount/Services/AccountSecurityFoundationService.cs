@@ -6,18 +6,17 @@ using PocketRankingsAccount.Models;
 namespace PocketRankingsAccount.Services;
 
 public enum LoginStatus { Success, InvalidCredentials, LockedOut, AccountInactive }
-public enum SignupStatus { Success, UserNameTaken, InvalidPassword }
 
 public readonly record struct LoginResult(LoginStatus Status, string? SessionToken, Person? Person);
-public readonly record struct SignupResult(SignupStatus Status, string? Error, Person? Person);
 
 // Login/signup/session lifecycle closely mirrors
 // PoolLeagueWeb/Services/SecurityFoundationService.cs: same keyed-hash
 // approach (HMACSHA256, domain-separated), same random-secret format, same
 // atomic lockout pattern. Deliberately narrower than League's version --
 // see PLATFORM_AGENTS.md-adjacent reasoning in AGENTS.md for what's
-// intentionally left out (IP-based abuse rate-limiting, password recovery,
-// single-active-session enforcement) and why.
+// intentionally left out (single-active-session enforcement) and why.
+// Verified-email signup, recovery, and their durable abuse limits live in
+// AccountEmailAccessService because they also own the delivery boundary.
 //
 // Identity token issuance (the bottom third of this file) has no League
 // equivalent -- League never needed to hand proof of identity to another
@@ -118,37 +117,6 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
         return credential is not null && PasswordService.Verify(password, credential.PasswordHash);
     }
 
-    // ---- Signup ----------------------------------------------------
-
-    public SignupResult Signup(string userName, string password, string displayName, DateTime now)
-    {
-        var passwordError = PasswordService.ValidateNewPassword(password);
-        if (passwordError is not null)
-            return new SignupResult(SignupStatus.InvalidPassword, passwordError, null);
-
-        if (_repository.GetCredentialByUserName(userName) is not null)
-            return new SignupResult(SignupStatus.UserNameTaken, "That username is already in use.", null);
-
-        var person = _repository.CreatePerson(displayName);
-        try
-        {
-            _repository.CreateCredential(person.Id, userName, PasswordService.Hash(password));
-        }
-        catch (Exception)
-        {
-            // Username uniqueness is ultimately enforced by the database
-            // constraint, not the check above (that check is a UX
-            // shortcut, not a race-free guarantee -- see the comment on
-            // GetCredentialByUserName in AccountRepository). A concurrent
-            // signup with the same username between the check and this
-            // insert lands here.
-            return new SignupResult(SignupStatus.UserNameTaken, "That username is already in use.", null);
-        }
-
-        AppendAudit(person.PersonId, "auth", "signup", $"New account created: {userName}", now);
-        return new SignupResult(SignupStatus.Success, null, person);
-    }
-
     // ---- Login / session lifecycle ----------------------------------
 
     public LoginResult Login(string userName, string password, DateTime now)
@@ -229,6 +197,8 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
 
     public string IssueIdentityToken(Person person, string issuedToProductType, DateTime now)
     {
+        if (_repository.GetEmailStatus(person.PersonId)?.IsVerified != true)
+            throw new InvalidOperationException("A verified primary email is required before Account can issue a cross-product identity handoff.");
         var tokenId = Guid.NewGuid();
         var expiresAt = now.Add(IdentityTokenLifetime);
 

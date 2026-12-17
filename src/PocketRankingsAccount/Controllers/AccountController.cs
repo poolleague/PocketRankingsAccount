@@ -21,6 +21,20 @@ public class SignupViewModel
     public string UserName { get; set; } = "";
     public string Password { get; set; } = "";
     public string DisplayName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string? Error { get; set; }
+}
+
+public class ForgotPasswordViewModel
+{
+    public string Identifier { get; set; } = "";
+    public bool Submitted { get; set; }
+}
+
+public class ResetPasswordViewModel
+{
+    public string NewPassword { get; set; } = "";
+    public string ConfirmPassword { get; set; } = "";
     public string? Error { get; set; }
 }
 
@@ -29,12 +43,14 @@ public class AccountController : Controller
     private readonly AccountSecurityFoundationService _security;
     private readonly PlayerDataPrivacyService _privacy;
     private readonly IPlayerDataPrivacyStore _privacyStore;
+    private readonly AccountEmailAccessService _emailAccess;
 
-    public AccountController(AccountSecurityFoundationService security, PlayerDataPrivacyService privacy, IPlayerDataPrivacyStore privacyStore)
+    public AccountController(AccountSecurityFoundationService security, PlayerDataPrivacyService privacy, IPlayerDataPrivacyStore privacyStore, AccountEmailAccessService emailAccess)
     {
         _security = security;
         _privacy = privacy;
         _privacyStore = privacyStore;
+        _emailAccess = emailAccess;
     }
 
     [HttpGet]
@@ -82,9 +98,9 @@ public class AccountController : Controller
     public async Task<IActionResult> Signup(SignupViewModel model)
     {
         var now = DateTime.UtcNow;
-        var result = _security.Signup(model.UserName, model.Password, model.DisplayName, now);
+        var result = await _emailAccess.SignupAsync(model.UserName, model.Password, model.DisplayName, model.Email, RequestSource(), now, HttpContext.RequestAborted);
 
-        if (result.Status != SignupStatus.Success || result.Person is null)
+        if (result.Status is not (EmailSignupStatus.Success or EmailSignupStatus.DeliveryPending) || result.Person is null)
         {
             model.Error = result.Error ?? "Could not create that account.";
             model.Password = "";
@@ -116,6 +132,93 @@ public class AccountController : Controller
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
         return RedirectToAction("Index", "Home");
+    }
+
+    // Keeps contact values masked while giving the signed-in person a clear verification and resend state.
+    [Authorize]
+    [HttpGet]
+    public IActionResult Email(string? status = null)
+    {
+        if (!TryGetPersonId(out var personId)) return Challenge();
+        ViewBag.Status = status;
+        return View(_emailAccess.GetStatus(personId));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendVerification()
+    {
+        if (!TryGetPersonId(out var personId)) return Challenge();
+        await _emailAccess.ResendVerificationAsync(personId, RequestSource(), DateTime.UtcNow, HttpContext.RequestAborted);
+        return RedirectToAction(nameof(Email), new { status = "sent" });
+    }
+
+    // Consumes the usable handoff before redirecting so it cannot remain in browser history or the rendered DOM.
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult VerifyEmail(string token)
+    {
+        var result = _emailAccess.VerifyEmail(token, DateTime.UtcNow);
+        return RedirectToAction(nameof(Email), new { status = result == TokenConsumeStatus.Success ? "verified" : "invalid" });
+    }
+
+    [HttpGet]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+
+    // Returns the same public result for eligible, unknown, unverified, and suppressed identities.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        await _emailAccess.RequestPasswordRecoveryAsync(model.Identifier, RequestSource(), DateTime.UtcNow, HttpContext.RequestAborted);
+        model.Identifier = "";
+        model.Submitted = true;
+        return View(model);
+    }
+
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Recover(string token)
+    {
+        var resetSession = _emailAccess.ExchangeRecoveryHandoff(token, DateTime.UtcNow);
+        if (resetSession is null) return RedirectToAction(nameof(ResetPassword), new { invalid = true });
+        Response.Cookies.Append(AccountEmailAccessService.ResetSessionCookie, resetSession, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !HttpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment(),
+            SameSite = SameSiteMode.Strict,
+            Path = "/Account/ResetPassword",
+            MaxAge = TimeSpan.FromMinutes(10),
+            IsEssential = true
+        });
+        return RedirectToAction(nameof(ResetPassword));
+    }
+
+    [HttpGet]
+    public IActionResult ResetPassword(bool invalid = false) =>
+        View(new ResetPasswordViewModel { Error = invalid ? "This password reset is no longer valid." : null });
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!string.Equals(model.NewPassword, model.ConfirmPassword, StringComparison.Ordinal))
+        {
+            model.Error = "The passwords do not match.";
+            model.NewPassword = model.ConfirmPassword = "";
+            return View(model);
+        }
+        var resetSession = Request.Cookies[AccountEmailAccessService.ResetSessionCookie] ?? "";
+        var status = _emailAccess.ResetPassword(resetSession, model.NewPassword, DateTime.UtcNow, out var error);
+        model.NewPassword = model.ConfirmPassword = "";
+        if (status != TokenConsumeStatus.Success)
+        {
+            model.Error = error;
+            return View(model);
+        }
+        Response.Cookies.Delete(AccountEmailAccessService.ResetSessionCookie, new CookieOptions { Path = "/Account/ResetPassword" });
+        return RedirectToAction(nameof(Login), new { reset = "complete" });
     }
 
     [HttpPost]
@@ -159,4 +262,7 @@ public class AccountController : Controller
 
     // Trusts only the authenticated NameIdentifier claim established by Account's validated session.
     private bool TryGetPersonId(out Guid personId) => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out personId);
+
+    // ForwardedHeaders has already accepted Caddy's address, so this remains useful behind ingress without persisting the raw value.
+    private string RequestSource() => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 }

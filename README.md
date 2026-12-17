@@ -27,23 +27,32 @@ Visit `http://localhost:8081/Account/Signup` to create an account, or
 `/Account/Login` to sign in. Without `ACCOUNT_SECURITY_FOUNDATION_HASH_KEY`
 set, both will throw.
 
+Email delivery defaults to `disabled`. For a local-only verification and
+recovery walkthrough, set `ASPNETCORE_ENVIRONMENT=Development`,
+`ACCOUNT_EMAIL_MODE=sandbox`, and use an `example.test` address. The sandbox
+transport refuses real-world destinations. SMTP/provider activation remains
+unconfigured and unapproved.
+
 ## Status
 
 Authenticated people can open `/Account/Privacy` from the Account home page to request irreversible player-data erasure. The Account and purchases remain active; durable, idempotent product targets are queued for League, Tournament, and Player Profile. A two-minute RS256, purpose/audience/installation-bound directive signer now defines the machine contract, but outbound network delivery remains disabled until exact non-League destinations are approved. Requests therefore remain visibly processing. See `docs/PLAYER_DATA_PRIVACY.md`.
 
 The Account database also defines the provider-neutral League/Tournament installation registry and append-only lifecycle history. The tested state machine separates purchase, entitlement, queued provisioning, infrastructure, migration, validation, readiness, immediate cancellation lockout, 61-day retention, legal hold, and evidenced deletion. It does not call a cloud provider or delete infrastructure yet.
 
-Login, signup, and sessions are implemented and wired to real cookie
-authentication -- this is a working auth loop, not a stub. Identity token
+Login, verified-email signup, email status/resend, password recovery, and
+sessions are implemented and wired to real cookie authentication -- this is a
+working auth loop, not a stub. One-time token and reset-session values are
+purpose-bound, keyed-hashed, expiring, single-use, and atomically consumed;
+password reset revokes every existing session. Durable abuse windows retain
+only keyed subject/source hashes. Identity token
 issuance (JWT, RS256) is implemented with a published verification key at
 `/.well-known/jwks.json`. Tournament and Player Profile now contain separate,
 disabled-by-default verification receivers for the privacy directive contract.
 
 Deliberately narrower than PoolLeagueWeb's SecurityFoundationService: no
-IP-based abuse rate-limiting, no password recovery (needs email sending,
-which doesn't exist), no single-active-session enforcement (a deliberate
-divergence, not an omission -- see AGENTS.md). See AGENTS.md for the full
-list of what's still open.
+single-active-session enforcement (a deliberate divergence, not an omission --
+see AGENTS.md). Cross-product sign-in still requires the Player Profile and
+Tournament receivers to consume Account's verified identity handoff.
 
 Not yet wired: Caddy routing / public DNS. This container is reachable
 today only via the local port mapping in `docker-compose.yml`, not

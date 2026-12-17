@@ -35,6 +35,15 @@ services:
       # in-memory key that changes every restart -- fine for local dev,
       # not for Production. See AccountSecurityFoundationService.cs.
       Security__TokenSigningPrivateKeyPem: ${ACCOUNT_TOKEN_SIGNING_PRIVATE_KEY_PEM:-}
+      Account__PublicOrigin: ${ACCOUNT_PUBLIC_ORIGIN:-}
+      Communications__Email__Mode: ${ACCOUNT_EMAIL_MODE:-disabled}
+      Communications__Email__Smtp__Host: ${ACCOUNT_SMTP_HOST:-}
+      Communications__Email__Smtp__Port: ${ACCOUNT_SMTP_PORT:-587}
+      Communications__Email__Smtp__UseTls: ${ACCOUNT_SMTP_USE_TLS:-true}
+      Communications__Email__Smtp__Username: ${ACCOUNT_SMTP_USERNAME:-}
+      Communications__Email__Smtp__Password: ${ACCOUNT_SMTP_PASSWORD:-}
+      Communications__Email__Smtp__FromAddress: ${ACCOUNT_SMTP_FROM_ADDRESS:-}
+      Communications__Email__Smtp__FromName: ${ACCOUNT_SMTP_FROM_NAME:-Pocket Rankings}
     ports:
       # Host port mapping is for local dev/testing convenience only, while
       # nothing else routes to this service yet. PoolLeagueWeb's own app

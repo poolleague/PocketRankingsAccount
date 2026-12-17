@@ -16,7 +16,7 @@ namespace PocketRankingsAccount.Services;
 // ConnectionStrings:PostgresDatabase is required, and the constructor
 // throws if it is missing. Adding a JSON fallback later, if wanted, is a
 // separate, explicitly-flagged decision, not silently included here.
-public class AccountRepository : IPlayerDataPrivacyStore
+public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessStore
 {
     private readonly string _postgresConnectionString;
 
@@ -54,6 +54,7 @@ public class AccountRepository : IPlayerDataPrivacyStore
             CREATE SCHEMA IF NOT EXISTS idn;
             CREATE SCHEMA IF NOT EXISTS secu;
             CREATE SCHEMA IF NOT EXISTS data;
+            CREATE SCHEMA IF NOT EXISTS comm;
 
             -- Id-allocation sequences for the app-assigned-PK tables below.
             -- These are standalone sequences, NOT ""GENERATED AS IDENTITY""
@@ -68,6 +69,7 @@ public class AccountRepository : IPlayerDataPrivacyStore
             CREATE SEQUENCE IF NOT EXISTS idn.people_id_seq;
             CREATE SEQUENCE IF NOT EXISTS secu.person_credentials_id_seq;
             CREATE SEQUENCE IF NOT EXISTS secu.person_sessions_id_seq;
+            CREATE SEQUENCE IF NOT EXISTS secu.person_email_contacts_id_seq;
 
             -- Plain integer PK, not GENERATED AS IDENTITY -- matching
             -- League's secu.login_accounts. Callers must assign a unique,
@@ -95,6 +97,8 @@ public class AccountRepository : IPlayerDataPrivacyStore
                 last_password_changed_at timestamp with time zone NULL,
                 security_generation bigint NOT NULL DEFAULT 1 CHECK (security_generation >= 1)
             );
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_person_credentials_user_name_ci
+                ON secu.person_credentials(lower(user_name));
 
             -- session_token holds a keyed hash, never the raw cookie value,
             -- matching the principle behind League's
@@ -124,6 +128,89 @@ public class AccountRepository : IPlayerDataPrivacyStore
                 revoked_at timestamp with time zone NULL,
                 security_generation bigint NOT NULL DEFAULT 1 CHECK (security_generation >= 1),
                 CHECK (revoked_at IS NULL OR revoked_at >= created_at)
+            );
+
+            -- Account owns contact data; no email value or verification state is copied to another product.
+            CREATE TABLE IF NOT EXISTS secu.person_email_contacts
+            (
+                id integer PRIMARY KEY,
+                person_record_id integer NOT NULL REFERENCES idn.people(id) ON DELETE CASCADE,
+                email_address text NOT NULL CHECK (length(email_address) BETWEEN 3 AND 320),
+                normalized_email text NOT NULL UNIQUE CHECK (length(normalized_email) BETWEEN 3 AND 320),
+                is_primary boolean NOT NULL DEFAULT true,
+                verified_at timestamp with time zone NULL,
+                created_at timestamp with time zone NOT NULL DEFAULT NOW(),
+                updated_at timestamp with time zone NOT NULL DEFAULT NOW()
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_person_email_contacts_primary
+                ON secu.person_email_contacts(person_record_id) WHERE is_primary;
+
+            -- Only a keyed hash is retained. Raw handoff values exist in memory only long enough to render one email.
+            CREATE TABLE IF NOT EXISTS secu.one_time_tokens
+            (
+                token_id uuid PRIMARY KEY,
+                person_record_id integer NOT NULL REFERENCES idn.people(id) ON DELETE CASCADE,
+                contact_id integer NULL REFERENCES secu.person_email_contacts(id) ON DELETE CASCADE,
+                purpose text NOT NULL CHECK (purpose IN ('verify_email','password_recovery','password_reset_session')),
+                token_hash text NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+                created_at timestamp with time zone NOT NULL,
+                expires_at timestamp with time zone NOT NULL,
+                consumed_at timestamp with time zone NULL,
+                revoked_at timestamp with time zone NULL,
+                CHECK (expires_at > created_at),
+                CHECK (consumed_at IS NULL OR consumed_at >= created_at),
+                CHECK (revoked_at IS NULL OR revoked_at >= created_at)
+            );
+            CREATE INDEX IF NOT EXISTS ix_one_time_tokens_person_purpose
+                ON secu.one_time_tokens(person_record_id, purpose, created_at DESC);
+
+            -- Delivery rows intentionally omit destinations, rendered content, credentials, and usable tokens.
+            CREATE TABLE IF NOT EXISTS comm.outbound_messages
+            (
+                message_id uuid PRIMARY KEY,
+                person_record_id integer NOT NULL REFERENCES idn.people(id) ON DELETE RESTRICT,
+                contact_id integer NOT NULL REFERENCES secu.person_email_contacts(id) ON DELETE RESTRICT,
+                template_key text NOT NULL CHECK (template_key IN ('account_verify_email','account_password_recovery')),
+                status text NOT NULL CHECK (status IN ('pending','sent','failed')),
+                created_at timestamp with time zone NOT NULL,
+                completed_at timestamp with time zone NULL,
+                result_code text NOT NULL DEFAULT '',
+                attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0)
+            );
+
+            CREATE TABLE IF NOT EXISTS comm.delivery_attempts
+            (
+                attempt_id uuid PRIMARY KEY,
+                message_id uuid NOT NULL REFERENCES comm.outbound_messages(message_id) ON DELETE RESTRICT,
+                attempted_at timestamp with time zone NOT NULL,
+                completed_at timestamp with time zone NOT NULL,
+                transport_kind text NOT NULL,
+                outcome text NOT NULL CHECK (outcome IN ('sent','failed')),
+                result_code text NOT NULL,
+                retryable boolean NOT NULL DEFAULT false,
+                UNIQUE(message_id, attempt_id)
+            );
+            CREATE INDEX IF NOT EXISTS ix_delivery_attempts_message
+                ON comm.delivery_attempts(message_id, attempted_at DESC);
+
+            CREATE TABLE IF NOT EXISTS comm.suppressions
+            (
+                contact_id integer PRIMARY KEY REFERENCES secu.person_email_contacts(id) ON DELETE CASCADE,
+                reason text NOT NULL,
+                suppressed_at timestamp with time zone NOT NULL,
+                lifted_at timestamp with time zone NULL
+            );
+
+            -- Fixed windows retain only purpose-separated keyed hashes and are pruned during writes.
+            CREATE TABLE IF NOT EXISTS secu.abuse_windows
+            (
+                scope text NOT NULL,
+                key_kind text NOT NULL CHECK (key_kind IN ('subject','source')),
+                key_hash text NOT NULL CHECK (length(key_hash) = 64),
+                window_started_at timestamp with time zone NOT NULL,
+                request_count integer NOT NULL CHECK (request_count >= 1),
+                last_seen_at timestamp with time zone NOT NULL,
+                PRIMARY KEY(scope, key_kind, key_hash, window_started_at)
             );
 
             -- UNIQUE (person_id, product_type): one current entitlement row
@@ -1084,6 +1171,309 @@ public class AccountRepository : IPlayerDataPrivacyStore
         using var transaction = connection.BeginTransaction();
         SyncAuditLog(connection, transaction, new List<AccountAuditLogEntry> { entry });
         transaction.Commit();
+    }
+
+    // Creates identity, credential, and primary email as one unit so a uniqueness race cannot leave an orphan person.
+    public EmailSignupStoreResult CreateAccountWithEmail(
+        string userName,
+        string passwordHash,
+        string displayName,
+        string emailAddress,
+        string normalizedEmail,
+        DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+
+        using (var duplicate = NewCommand(connection, transaction, @"
+            SELECT
+                EXISTS (SELECT 1 FROM secu.person_credentials WHERE lower(user_name) = lower(@user_name)),
+                EXISTS (SELECT 1 FROM secu.person_email_contacts WHERE normalized_email = @normalized_email);"))
+        {
+            Add(duplicate, "@user_name", userName);
+            Add(duplicate, "@normalized_email", normalizedEmail);
+            using var reader = duplicate.ExecuteReader();
+            reader.Read();
+            if (reader.GetBoolean(0)) return new(EmailSignupStoreStatus.UserNameTaken, null, null);
+            if (reader.GetBoolean(1)) return new(EmailSignupStoreStatus.EmailTaken, null, null);
+        }
+
+        var personId = (int)(long)NewCommand(connection, transaction, "SELECT nextval('idn.people_id_seq');").ExecuteScalar()!;
+        var credentialId = (int)(long)NewCommand(connection, transaction, "SELECT nextval('secu.person_credentials_id_seq');").ExecuteScalar()!;
+        var contactId = (int)(long)NewCommand(connection, transaction, "SELECT nextval('secu.person_email_contacts_id_seq');").ExecuteScalar()!;
+        var person = new Person { Id = personId, PersonId = Guid.NewGuid(), DisplayName = displayName, IsActive = true, CreatedAt = now };
+        var contact = new PersonEmailContact(contactId, personId, emailAddress, normalizedEmail, true, null, now, now);
+
+        try
+        {
+            using (var insert = NewCommand(connection, transaction, @"
+                INSERT INTO idn.people(id,person_id,display_name,is_active,created_at)
+                VALUES(@id,@person_id,@display_name,true,@now);
+                INSERT INTO secu.person_credentials(id,person_record_id,user_name,password_hash,security_generation)
+                VALUES(@credential_id,@id,@user_name,@password_hash,1);
+                INSERT INTO secu.person_email_contacts(id,person_record_id,email_address,normalized_email,is_primary,created_at,updated_at)
+                VALUES(@contact_id,@id,@email_address,@normalized_email,true,@now,@now);"))
+            {
+                Add(insert, "@id", person.Id);
+                Add(insert, "@person_id", person.PersonId);
+                Add(insert, "@display_name", person.DisplayName);
+                Add(insert, "@credential_id", credentialId);
+                Add(insert, "@user_name", userName);
+                Add(insert, "@password_hash", passwordHash);
+                Add(insert, "@contact_id", contactId);
+                Add(insert, "@email_address", emailAddress);
+                Add(insert, "@normalized_email", normalizedEmail);
+                Add(insert, "@now", now);
+                insert.ExecuteNonQuery();
+            }
+            using (var audit = NewCommand(connection, transaction, @"
+                INSERT INTO data.audit_log(created_at,actor_person_id,actor_role,area,action,detail,target_type,target_id,source)
+                VALUES(@now,@person_id,'person','auth','signup','New Account identity created','person',@target_id,'AccountRepository');"))
+            {
+                Add(audit, "@now", now);
+                Add(audit, "@person_id", person.PersonId);
+                Add(audit, "@target_id", person.PersonId.ToString());
+                audit.ExecuteNonQuery();
+            }
+            transaction.Commit();
+            return new(EmailSignupStoreStatus.Success, person, contact);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            transaction.Rollback();
+            return exception.ConstraintName?.Contains("email", StringComparison.OrdinalIgnoreCase) == true
+                ? new(EmailSignupStoreStatus.EmailTaken, null, null)
+                : new(EmailSignupStoreStatus.UserNameTaken, null, null);
+        }
+    }
+
+    // Issues one active purpose-bound token and a metadata-only delivery row in the same transaction.
+    public EmailTokenTarget? CreateEmailToken(Guid personId, string purpose, string templateKey, string tokenHash, DateTime now, DateTime expiresAt)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        using var targetCommand = NewCommand(connection, transaction, @"
+            SELECT people.id, people.person_id, people.display_name,
+                   contacts.id AS contact_id, contacts.email_address, contacts.verified_at
+            FROM idn.people people
+            JOIN secu.person_email_contacts contacts ON contacts.person_record_id=people.id AND contacts.is_primary
+            LEFT JOIN comm.suppressions suppressions ON suppressions.contact_id=contacts.id AND suppressions.lifted_at IS NULL
+            WHERE people.person_id=@person_id AND people.is_active AND suppressions.contact_id IS NULL
+            FOR UPDATE OF contacts;");
+        Add(targetCommand, "@person_id", personId);
+        using var reader = targetCommand.ExecuteReader();
+        if (!reader.Read()) return null;
+        var personRecordId = ReadInt(reader, "id");
+        var contactId = ReadInt(reader, "contact_id");
+        var email = ReadString(reader, "email_address");
+        var displayName = ReadString(reader, "display_name");
+        var verified = !reader.IsDBNull(reader.GetOrdinal("verified_at"));
+        reader.Close();
+        if (purpose == AccountEmailPurposes.VerifyEmail && verified) return null;
+        if (purpose == AccountEmailPurposes.PasswordRecovery && !verified) return null;
+
+        using (var revoke = NewCommand(connection, transaction, @"
+            UPDATE secu.one_time_tokens SET revoked_at=@now
+            WHERE person_record_id=@person_record_id AND purpose=@purpose
+              AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>@now;"))
+        {
+            Add(revoke, "@now", now); Add(revoke, "@person_record_id", personRecordId); Add(revoke, "@purpose", purpose);
+            revoke.ExecuteNonQuery();
+        }
+        var tokenId = Guid.NewGuid();
+        var messageId = Guid.NewGuid();
+        using (var insert = NewCommand(connection, transaction, @"
+            INSERT INTO secu.one_time_tokens(token_id,person_record_id,contact_id,purpose,token_hash,created_at,expires_at)
+            VALUES(@token_id,@person_record_id,@contact_id,@purpose,@token_hash,@now,@expires_at);
+            INSERT INTO comm.outbound_messages(message_id,person_record_id,contact_id,template_key,status,created_at)
+            VALUES(@message_id,@person_record_id,@contact_id,@template_key,'pending',@now);"))
+        {
+            Add(insert, "@token_id", tokenId); Add(insert, "@person_record_id", personRecordId);
+            Add(insert, "@contact_id", contactId); Add(insert, "@purpose", purpose); Add(insert, "@token_hash", tokenHash);
+            Add(insert, "@now", now); Add(insert, "@expires_at", expiresAt); Add(insert, "@message_id", messageId);
+            Add(insert, "@template_key", templateKey); insert.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return new(tokenId, messageId, personRecordId, personId, contactId, email, displayName, purpose, templateKey, expiresAt);
+    }
+
+    public EmailContactStatus? GetEmailStatus(Guid personId)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open(); SetSchemaSearchPath(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT contacts.email_address,contacts.verified_at
+            FROM secu.person_email_contacts contacts
+            JOIN idn.people people ON people.id=contacts.person_record_id
+            WHERE people.person_id=@person_id AND contacts.is_primary;";
+        Add(command, "@person_id", personId);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return null;
+        var email = ReadString(reader, "email_address");
+        return new(AccountEmailAccessService.MaskEmail(email), !reader.IsDBNull(reader.GetOrdinal("verified_at")), ReadDateTime(reader, "verified_at"));
+    }
+
+    public TokenConsumeResult ConsumeVerificationToken(string tokenHash, DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open(); SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        using var command = NewCommand(connection, transaction, @"
+            SELECT tokens.token_id,tokens.person_record_id,tokens.contact_id,tokens.expires_at,tokens.consumed_at,tokens.revoked_at,people.person_id
+            FROM secu.one_time_tokens tokens JOIN idn.people people ON people.id=tokens.person_record_id
+            WHERE tokens.token_hash=@token_hash AND tokens.purpose='verify_email' FOR UPDATE;");
+        Add(command, "@token_hash", tokenHash);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return new(TokenConsumeStatus.Invalid);
+        var tokenId = reader.GetGuid(0); var personRecordId = reader.GetInt32(1); var contactId = reader.GetInt32(2);
+        var expires = ReadDateTime(reader, "expires_at")!.Value; var consumed = !reader.IsDBNull(4); var revoked = !reader.IsDBNull(5); var externalId = reader.GetGuid(6);
+        reader.Close();
+        if (consumed || revoked) return new(TokenConsumeStatus.AlreadyUsed);
+        if (expires <= now) return new(TokenConsumeStatus.Expired);
+        using (var update = NewCommand(connection, transaction, @"
+            UPDATE secu.one_time_tokens SET consumed_at=@now WHERE token_id=@token_id;
+            UPDATE secu.person_email_contacts SET verified_at=COALESCE(verified_at,@now),updated_at=@now WHERE id=@contact_id;
+            UPDATE secu.one_time_tokens SET revoked_at=@now WHERE person_record_id=@person_record_id AND purpose='verify_email' AND token_id<>@token_id AND consumed_at IS NULL AND revoked_at IS NULL;"))
+        {
+            Add(update, "@now", now); Add(update, "@token_id", tokenId); Add(update, "@contact_id", contactId); Add(update, "@person_record_id", personRecordId); update.ExecuteNonQuery();
+        }
+        InsertEmailAudit(connection, transaction, now, externalId, "email_verified", "Primary email verified", "email_contact", contactId.ToString());
+        transaction.Commit();
+        return new(TokenConsumeStatus.Success, externalId, personRecordId);
+    }
+
+    public PasswordRecoveryTarget? FindPasswordRecoveryTarget(string normalizedIdentifier)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open(); SetSchemaSearchPath(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT people.id,people.person_id,people.display_name,credentials.id AS credential_id,contacts.id AS contact_id,contacts.email_address
+            FROM idn.people people
+            JOIN secu.person_credentials credentials ON credentials.person_record_id=people.id
+            JOIN secu.person_email_contacts contacts ON contacts.person_record_id=people.id AND contacts.is_primary AND contacts.verified_at IS NOT NULL
+            LEFT JOIN comm.suppressions suppressions ON suppressions.contact_id=contacts.id AND suppressions.lifted_at IS NULL
+            WHERE people.is_active AND suppressions.contact_id IS NULL
+              AND (lower(credentials.user_name)=@identifier OR contacts.normalized_email=@identifier)
+            LIMIT 1;";
+        Add(command, "@identifier", normalizedIdentifier);
+        using var reader = command.ExecuteReader();
+        return !reader.Read() ? null : new(ReadInt(reader,"id"),ReadGuid(reader,"person_id"),ReadInt(reader,"credential_id"),ReadInt(reader,"contact_id"),ReadString(reader,"email_address"),ReadString(reader,"display_name"));
+    }
+
+    public TokenConsumeResult ExchangeRecoveryToken(string recoveryHash, string resetSessionHash, DateTime now, DateTime resetExpiresAt)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open(); SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        using var command = NewCommand(connection, transaction, @"
+            SELECT tokens.token_id,tokens.person_record_id,tokens.contact_id,tokens.expires_at,tokens.consumed_at,tokens.revoked_at,people.person_id
+            FROM secu.one_time_tokens tokens JOIN idn.people people ON people.id=tokens.person_record_id
+            WHERE tokens.token_hash=@token_hash AND tokens.purpose='password_recovery' FOR UPDATE;");
+        Add(command, "@token_hash", recoveryHash);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return new(TokenConsumeStatus.Invalid);
+        var tokenId=reader.GetGuid(0);var personRecordId=reader.GetInt32(1);var contactId=reader.GetInt32(2);var expires=ReadDateTime(reader,"expires_at")!.Value;var consumed=!reader.IsDBNull(4);var revoked=!reader.IsDBNull(5);var personId=reader.GetGuid(6);reader.Close();
+        if (consumed || revoked) return new(TokenConsumeStatus.AlreadyUsed);
+        if (expires <= now) return new(TokenConsumeStatus.Expired);
+        using (var update = NewCommand(connection, transaction, @"
+            UPDATE secu.one_time_tokens SET consumed_at=@now WHERE token_id=@token_id;
+            UPDATE secu.one_time_tokens SET revoked_at=@now WHERE person_record_id=@person_record_id AND purpose='password_reset_session' AND consumed_at IS NULL AND revoked_at IS NULL;
+            INSERT INTO secu.one_time_tokens(token_id,person_record_id,contact_id,purpose,token_hash,created_at,expires_at)
+            VALUES(@reset_id,@person_record_id,@contact_id,'password_reset_session',@reset_hash,@now,@reset_expires);"))
+        {
+            Add(update,"@now",now);Add(update,"@token_id",tokenId);Add(update,"@person_record_id",personRecordId);Add(update,"@contact_id",contactId);Add(update,"@reset_id",Guid.NewGuid());Add(update,"@reset_hash",resetSessionHash);Add(update,"@reset_expires",resetExpiresAt);update.ExecuteNonQuery();
+        }
+        transaction.Commit(); return new(TokenConsumeStatus.Success,personId,personRecordId);
+    }
+
+    public TokenConsumeResult ResetPassword(string resetSessionHash, string passwordHash, DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open(); SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        using var command = NewCommand(connection, transaction, @"
+            SELECT tokens.token_id,tokens.person_record_id,tokens.expires_at,tokens.consumed_at,tokens.revoked_at,people.person_id,credentials.id AS credential_id
+            FROM secu.one_time_tokens tokens
+            JOIN idn.people people ON people.id=tokens.person_record_id
+            JOIN secu.person_credentials credentials ON credentials.person_record_id=people.id
+            WHERE tokens.token_hash=@token_hash AND tokens.purpose='password_reset_session' FOR UPDATE OF tokens,credentials;");
+        Add(command,"@token_hash",resetSessionHash);
+        using var reader=command.ExecuteReader();if(!reader.Read())return new(TokenConsumeStatus.Invalid);
+        var tokenId=reader.GetGuid(0);var personRecordId=reader.GetInt32(1);var expires=ReadDateTime(reader,"expires_at")!.Value;var consumed=!reader.IsDBNull(3);var revoked=!reader.IsDBNull(4);var personId=reader.GetGuid(5);var credentialId=reader.GetInt32(6);reader.Close();
+        if(consumed||revoked)return new(TokenConsumeStatus.AlreadyUsed);if(expires<=now)return new(TokenConsumeStatus.Expired);
+        using(var update=NewCommand(connection,transaction,@"
+            UPDATE secu.one_time_tokens SET consumed_at=@now WHERE token_id=@token_id;
+            UPDATE secu.person_credentials SET password_hash=@password_hash,last_password_changed_at=@now,security_generation=security_generation+1,failed_login_count=0,lockout_until=NULL WHERE id=@credential_id;
+            UPDATE secu.person_sessions SET revoked_at=COALESCE(revoked_at,@now) WHERE person_record_id=@person_record_id;
+            UPDATE secu.one_time_tokens SET revoked_at=@now WHERE person_record_id=@person_record_id AND token_id<>@token_id AND consumed_at IS NULL AND revoked_at IS NULL;"))
+        {Add(update,"@now",now);Add(update,"@token_id",tokenId);Add(update,"@password_hash",passwordHash);Add(update,"@credential_id",credentialId);Add(update,"@person_record_id",personRecordId);update.ExecuteNonQuery();}
+        InsertEmailAudit(connection,transaction,now,personId,"password_reset","Password changed through verified email recovery","person",personId.ToString());
+        transaction.Commit();return new(TokenConsumeStatus.Success,personId,personRecordId);
+    }
+
+    public void RecordEmailDelivery(Guid messageId, string transportKind, AccountEmailDeliveryResult result, DateTime attemptedAt, DateTime completedAt)
+    {
+        using var connection=new NpgsqlConnection(_postgresConnectionString);connection.Open();SetSchemaSearchPath(connection);using var transaction=connection.BeginTransaction();
+        using(var update=NewCommand(connection,transaction,@"
+            UPDATE comm.outbound_messages SET status=@status,completed_at=@completed_at,result_code=@result_code,attempt_count=attempt_count+1 WHERE message_id=@message_id;
+            INSERT INTO comm.delivery_attempts(attempt_id,message_id,attempted_at,completed_at,transport_kind,outcome,result_code,retryable)
+            VALUES(@attempt_id,@message_id,@attempted_at,@completed_at,@transport_kind,@outcome,@result_code,@retryable);"))
+        {Add(update,"@status",result.Succeeded?"sent":"failed");Add(update,"@completed_at",completedAt);Add(update,"@result_code",result.ResultCode[..Math.Min(80,result.ResultCode.Length)]);Add(update,"@message_id",messageId);Add(update,"@attempt_id",Guid.NewGuid());Add(update,"@attempted_at",attemptedAt);Add(update,"@transport_kind",transportKind);Add(update,"@outcome",result.Succeeded?"sent":"failed");Add(update,"@retryable",result.Retryable);update.ExecuteNonQuery();}
+        transaction.Commit();
+    }
+
+    // Atomically checks both the account/contact and network-source dimensions before consuming either allowance.
+    public bool TryConsumeAbuseAllowance(string scope, string subjectHash, string sourceHash, DateTime windowStartedAt, int subjectLimit, int sourceLimit, DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        using var command = NewCommand(connection, transaction, @"
+            DELETE FROM secu.abuse_windows WHERE window_started_at < @prune_before;
+            INSERT INTO secu.abuse_windows(scope,key_kind,key_hash,window_started_at,request_count,last_seen_at)
+            VALUES(@scope,'subject',@subject_hash,@window_started_at,1,@now)
+            ON CONFLICT(scope,key_kind,key_hash,window_started_at)
+            DO UPDATE SET request_count=secu.abuse_windows.request_count+1,last_seen_at=EXCLUDED.last_seen_at
+            RETURNING request_count;");
+        Add(command, "@prune_before", now.AddDays(-2));
+        Add(command, "@scope", scope);
+        Add(command, "@subject_hash", subjectHash);
+        Add(command, "@window_started_at", windowStartedAt);
+        Add(command, "@now", now);
+        var subjectCount = Convert.ToInt32(command.ExecuteScalar());
+
+        using var sourceCommand = NewCommand(connection, transaction, @"
+            INSERT INTO secu.abuse_windows(scope,key_kind,key_hash,window_started_at,request_count,last_seen_at)
+            VALUES(@scope,'source',@source_hash,@window_started_at,1,@now)
+            ON CONFLICT(scope,key_kind,key_hash,window_started_at)
+            DO UPDATE SET request_count=secu.abuse_windows.request_count+1,last_seen_at=EXCLUDED.last_seen_at
+            RETURNING request_count;");
+        Add(sourceCommand, "@scope", scope);
+        Add(sourceCommand, "@source_hash", sourceHash);
+        Add(sourceCommand, "@window_started_at", windowStartedAt);
+        Add(sourceCommand, "@now", now);
+        var sourceCount = Convert.ToInt32(sourceCommand.ExecuteScalar());
+
+        if (subjectCount > subjectLimit || sourceCount > sourceLimit)
+        {
+            transaction.Rollback();
+            return false;
+        }
+        transaction.Commit();
+        return true;
+    }
+
+    private static void InsertEmailAudit(NpgsqlConnection connection,NpgsqlTransaction transaction,DateTime now,Guid personId,string action,string detail,string targetType,string targetId)
+    {
+        using var audit=NewCommand(connection,transaction,@"INSERT INTO data.audit_log(created_at,actor_person_id,actor_role,area,action,detail,target_type,target_id,source) VALUES(@now,@person_id,'person','auth',@action,@detail,@target_type,@target_id,'AccountRepository');");
+        Add(audit,"@now",now);Add(audit,"@person_id",personId);Add(audit,"@action",action);Add(audit,"@detail",detail);Add(audit,"@target_type",targetType);Add(audit,"@target_id",targetId);audit.ExecuteNonQuery();
     }
 
     // ---- Shared helpers, matching LeagueRepository's exactly -------------

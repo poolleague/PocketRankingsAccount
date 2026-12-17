@@ -33,6 +33,22 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // than holding one open connection for the app's lifetime, so a singleton
 // is safe here -- there's no per-request state to isolate.
 builder.Services.AddSingleton<AccountRepository>();
+builder.Services.AddSingleton<IAccountEmailAccessStore>(services => services.GetRequiredService<AccountRepository>());
+builder.Services.AddSingleton<AccountEmailDeliveryOptions>();
+builder.Services.AddSingleton<DisabledAccountEmailTransport>();
+builder.Services.AddSingleton<DeterministicFakeAccountEmailTransport>();
+builder.Services.AddSingleton<SmtpAccountEmailTransport>();
+builder.Services.AddSingleton<IAccountEmailTransport>(services =>
+{
+    var options = services.GetRequiredService<AccountEmailDeliveryOptions>();
+    return options.Mode switch
+    {
+        AccountEmailTransportKinds.Sandbox => services.GetRequiredService<DeterministicFakeAccountEmailTransport>(),
+        AccountEmailTransportKinds.Smtp => services.GetRequiredService<SmtpAccountEmailTransport>(),
+        _ => services.GetRequiredService<DisabledAccountEmailTransport>()
+    };
+});
+builder.Services.AddSingleton<AccountEmailAccessService>();
 builder.Services.AddSingleton<AccountSecurityFoundationService>();
 builder.Services.AddSingleton<IPlayerDataPrivacyStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<IRecentPasswordVerifier>(services => services.GetRequiredService<AccountSecurityFoundationService>());
@@ -84,6 +100,7 @@ var app = builder.Build();
 // behavior (see POSTGRES_SCHEMA_LAYOUT.md) instead of only promising it.
 app.Services.GetRequiredService<AccountRepository>();
 var security = app.Services.GetRequiredService<AccountSecurityFoundationService>();
+var emailOptions = app.Services.GetRequiredService<AccountEmailDeliveryOptions>();
 
 if (!security.IsConfigured)
 {
@@ -100,6 +117,10 @@ if (security.IsUsingEphemeralSigningKey)
         "will not verify after a restart and no other product can verify " +
         "them at all. Fine for local dev; do not run Production this way.");
 }
+if (emailOptions.ValidationError is { } emailConfigurationError)
+    app.Logger.LogError("Account email delivery is fail-closed: {Reason}", emailConfigurationError);
+else if (emailOptions.Mode == AccountEmailTransportKinds.Disabled)
+    app.Logger.LogWarning("Account email delivery is disabled. New accounts can be created, but verification and recovery messages will remain pending.");
 
 app.UseForwardedHeaders();
 
