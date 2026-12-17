@@ -81,20 +81,21 @@ public sealed class EmailAccessTests
     [Fact]
     public void ProductConnectUsesOnlyConfiguredFixedCallback()
     {
+        var installations = new FakeInstallationConnectStore();
         var options = new AccountProductConnectOptions(Configuration(new Dictionary<string, string?>
         {
             ["Products:PlayerProfile:ConnectEnabled"] = "true",
-            ["Products:PlayerProfile:CallbackUrl"] = "https://players.example.test/access/complete",
-            ["Products:Tournament:ConnectEnabled"] = "true",
-            ["Products:Tournament:CallbackUrl"] = "https://tournament.example.test/player-access/complete"
-        }), new TestEnvironment { EnvironmentName = Environments.Production });
+            ["Products:PlayerProfile:CallbackUrl"] = "https://players.example.test/access/complete"
+        }), new TestEnvironment { EnvironmentName = Environments.Production }, installations);
 
         Assert.Null(options.ValidationError);
-        Assert.True(options.TryGetCallback(ProductTypes.PlayerProfile, out var callback));
-        Assert.Equal("https://players.example.test/access/complete", callback);
-        Assert.True(options.TryGetCallback(ProductTypes.Tournament, out var tournamentCallback));
-        Assert.Equal("https://tournament.example.test/player-access/complete", tournamentCallback);
-        Assert.False(options.TryGetCallback("https://attacker.example", out _));
+        Assert.True(options.TryGetTarget(ProductTypes.PlayerProfile, null, out var profile));
+        Assert.Equal("https://players.example.test/access/complete", profile.CallbackUrl);
+        Assert.True(options.TryGetTarget(ProductTypes.Tournament, "room-one", out var tournament));
+        Assert.Equal("https://room-one.tournament.example.test/player-access/complete", tournament.CallbackUrl);
+        Assert.Equal(IdentityHandoffPurposes.TournamentPlayerRegistration, tournament.Purpose);
+        Assert.False(options.TryGetTarget(ProductTypes.Tournament, "unknown-room", out _));
+        Assert.False(options.TryGetTarget("https://attacker.example", null, out _));
     }
 
     [Fact]
@@ -116,6 +117,8 @@ public sealed class EmailAccessTests
         Assert.Contains("SameSite = SameSiteMode.Strict", controller);
         Assert.Contains("EnsureBetaEntitlement", controller);
         Assert.Contains("name = person.DisplayName", security);
+        Assert.Contains("purpose", security);
+        Assert.Contains("installation", security);
         Assert.Contains("method=\"post\"", connectView);
         Assert.DoesNotContain("?token=", connectView, StringComparison.OrdinalIgnoreCase);
     }
@@ -181,5 +184,14 @@ public sealed class EmailAccessTests
             DeliveredMessageId = messageId;
 
         public bool TryConsumeAbuseAllowance(string scope, string subjectHash, string sourceHash, DateTime windowStartedAt, int subjectLimit, int sourceLimit, DateTime now) => true;
+    }
+
+    private sealed class FakeInstallationConnectStore : IProductInstallationConnectStore
+    {
+        // Returns one known installation so tests prove browser-supplied destinations are never accepted.
+        public ProductInstallationConnectTarget? FindReadyConnectTarget(string productType, string installationKey) =>
+            productType == ProductTypes.Tournament && installationKey == "room-one"
+                ? new ProductInstallationConnectTarget(productType, installationKey, "https://room-one.tournament.example.test/player-access/complete")
+                : null;
     }
 }

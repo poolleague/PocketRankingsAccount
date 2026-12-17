@@ -16,7 +16,7 @@ namespace PocketRankingsAccount.Services;
 // ConnectionStrings:PostgresDatabase is required, and the constructor
 // throws if it is missing. Adding a JSON fallback later, if wanted, is a
 // separate, explicitly-flagged decision, not silently included here.
-public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessStore
+public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessStore, IProductInstallationConnectStore
 {
     private readonly string _postgresConnectionString;
 
@@ -331,6 +331,10 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 UNIQUE(product_type,installation_key)
             );
 
+            ALTER TABLE data.product_installations
+                ADD COLUMN IF NOT EXISTS public_origin text NOT NULL DEFAULT '',
+                ADD COLUMN IF NOT EXISTS identity_callback_url text NOT NULL DEFAULT '';
+
             CREATE TABLE IF NOT EXISTS data.product_lifecycle_history
             (
                 lifecycle_history_id uuid PRIMARY KEY,
@@ -354,6 +358,28 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 ADD CONSTRAINT fk_player_data_preferences_request
                 FOREIGN KEY (current_request_id) REFERENCES data.player_data_requests(request_id) ON DELETE RESTRICT;";
         command.ExecuteNonQuery();
+    }
+
+    // Resolves only ready, enabled installations; URL validation remains at the Account security boundary.
+    public ProductInstallationConnectTarget? FindReadyConnectTarget(string productType, string installationKey)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT product_type,installation_key,identity_callback_url
+            FROM data.product_installations
+            WHERE product_type=@product_type AND installation_key=@installation_key
+              AND lifecycle_status='ready' AND access_disabled_at IS NULL
+              AND length(trim(identity_callback_url))>0
+            """;
+        command.Parameters.AddWithValue("product_type", productType);
+        command.Parameters.AddWithValue("installation_key", installationKey);
+        using var reader = command.ExecuteReader();
+        return reader.Read()
+            ? new ProductInstallationConnectTarget(reader.GetString(0), reader.GetString(1), reader.GetString(2))
+            : null;
     }
 
     private static void SetSchemaSearchPath(NpgsqlConnection connection)

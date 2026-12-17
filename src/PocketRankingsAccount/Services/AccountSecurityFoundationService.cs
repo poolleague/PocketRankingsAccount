@@ -202,14 +202,21 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
     // library call -- appropriate for a from-scratch security-critical
     // piece with no existing pattern to defer to.
 
-    public string IssueIdentityToken(Person person, string issuedToProductType, DateTime now)
+    public string IssueIdentityToken(Person person, string issuedToProductType, DateTime now) =>
+        IssueIdentityToken(person, issuedToProductType, IdentityHandoffPurposes.ProductAccess, null, now);
+
+    // Separates free player registration from paid/operator entitlement while binding Tournament tokens to one installation.
+    public string IssueIdentityToken(Person person, string issuedToProductType, string purpose, string? installationKey, DateTime now)
     {
         if (issuedToProductType is not (ProductTypes.League or ProductTypes.Tournament or ProductTypes.PlayerProfile or ProductTypes.Web))
             throw new ArgumentOutOfRangeException(nameof(issuedToProductType));
         if (_repository.GetEmailStatus(person.PersonId)?.IsVerified != true)
             throw new InvalidOperationException("A verified primary email is required before Account can issue a cross-product identity handoff.");
-        if (!_repository.HasCurrentEntitlement(person.PersonId, issuedToProductType, now))
+        if (purpose == IdentityHandoffPurposes.ProductAccess && !_repository.HasCurrentEntitlement(person.PersonId, issuedToProductType, now))
             throw new InvalidOperationException("A current product entitlement is required before Account can issue a cross-product identity handoff.");
+        if (purpose == IdentityHandoffPurposes.TournamentPlayerRegistration
+            && (issuedToProductType != ProductTypes.Tournament || string.IsNullOrWhiteSpace(installationKey)))
+            throw new InvalidOperationException("Tournament player registration must be bound to one approved installation.");
         var tokenId = Guid.NewGuid();
         var expiresAt = now.Add(IdentityTokenLifetime);
 
@@ -220,6 +227,9 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
             sub = person.PersonId.ToString(),
             aud = issuedToProductType,
             name = person.DisplayName,
+            purpose,
+            installation = installationKey,
+            access = purpose == IdentityHandoffPurposes.TournamentPlayerRegistration ? "player_free" : "entitled",
             iat = ToUnixSeconds(now),
             exp = ToUnixSeconds(expiresAt),
             jti = tokenId.ToString()

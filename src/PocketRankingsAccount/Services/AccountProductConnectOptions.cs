@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using PocketRankingsAccount.Models;
+
 namespace PocketRankingsAccount.Services;
 
 // Keeps every product callback in owner-controlled configuration instead of accepting an open redirect from the browser.
@@ -5,29 +8,40 @@ public sealed class AccountProductConnectOptions
 {
     private readonly bool playerProfileEnabled;
     private readonly string playerProfileCallback;
-    private readonly bool tournamentEnabled;
-    private readonly string tournamentCallback;
+    private readonly IProductInstallationConnectStore installationStore;
     private readonly bool development;
 
-    public AccountProductConnectOptions(IConfiguration configuration, IHostEnvironment environment)
+    public AccountProductConnectOptions(IConfiguration configuration, IHostEnvironment environment, IProductInstallationConnectStore installationStore)
     {
         playerProfileEnabled = configuration.GetValue<bool>("Products:PlayerProfile:ConnectEnabled");
         playerProfileCallback = configuration["Products:PlayerProfile:CallbackUrl"]?.Trim() ?? "";
-        tournamentEnabled = configuration.GetValue<bool>("Products:Tournament:ConnectEnabled");
-        tournamentCallback = configuration["Products:Tournament:CallbackUrl"]?.Trim() ?? "";
+        this.installationStore = installationStore;
         development = environment.IsDevelopment();
     }
 
-    public string? ValidationError => Validate("Player Profile", playerProfileEnabled, playerProfileCallback) ??
-                                      Validate("Tournament", tournamentEnabled, tournamentCallback);
+    public string? ValidationError => Validate("Player Profile", playerProfileEnabled, playerProfileCallback);
 
-    public bool TryGetCallback(string productType, out string callback)
+    // Resolves Tournament destinations from the ready installation registry and retains the fixed Profile destination.
+    public bool TryGetTarget(string productType, string? installationKey, out ProductConnectTarget target)
     {
-        callback = "";
+        target = new ProductConnectTarget("", "", "", null);
         if (ValidationError is not null) return false;
-        if (productType == PocketRankingsAccount.Models.ProductTypes.PlayerProfile && playerProfileEnabled) callback = playerProfileCallback;
-        else if (productType == PocketRankingsAccount.Models.ProductTypes.Tournament && tournamentEnabled) callback = tournamentCallback;
-        return callback.Length > 0;
+        if (productType == ProductTypes.PlayerProfile && playerProfileEnabled)
+        {
+            target = new ProductConnectTarget("Player Profile", playerProfileCallback, IdentityHandoffPurposes.ProductAccess, null);
+            return true;
+        }
+
+        if (productType != ProductTypes.Tournament || string.IsNullOrWhiteSpace(installationKey)
+            || !Regex.IsMatch(installationKey, "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$", RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        var installation = installationStore.FindReadyConnectTarget(productType, installationKey);
+        if (installation is null || Validate("Tournament", true, installation.CallbackUrl) is not null) return false;
+        target = new ProductConnectTarget("Tournament", installation.CallbackUrl, IdentityHandoffPurposes.TournamentPlayerRegistration, installation.InstallationKey);
+        return true;
     }
 
     private string? Validate(string productName, bool enabled, string value) =>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0-development — 2026-12-17
+
+- Added Account-registry resolution for ready Tournament installations, including owner-controlled public origins and identity callback URLs.
+- Added an installation-bound `tournament_player_registration` proof with explicit `player_free` access, separate from organizer entitlements.
+- Kept Account email, passwords, sessions, and payment state out of Tournament while retaining verified-email enforcement and five-minute RS256 proofs.
+- Removed the obsolete single configured Tournament callback; each isolated installation now resolves only through Account's lifecycle registry.
+- Verified Release tests (22/22), Compose rendering, and the additive PostgreSQL registry columns in a disposable Account stack.
+
 ## 0.5.0-development — 2026-12-16
 
 - Added atomic email-backed signup, masked verification status/resend, and a verified-email gate on cross-product identity handoffs.

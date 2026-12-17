@@ -46,8 +46,6 @@ services:
       Communications__Email__Smtp__FromName: ${ACCOUNT_SMTP_FROM_NAME:-Pocket Rankings}
       Products__PlayerProfile__ConnectEnabled: ${PLAYER_PROFILE_CONNECT_ENABLED:-false}
       Products__PlayerProfile__CallbackUrl: ${PLAYER_PROFILE_CALLBACK_URL:-}
-      Products__Tournament__ConnectEnabled: ${TOURNAMENT_CONNECT_ENABLED:-false}
-      Products__Tournament__CallbackUrl: ${TOURNAMENT_CALLBACK_URL:-}
     ports:
       # Host port mapping is for local dev/testing convenience only, while
       # nothing else routes to this service yet. PoolLeagueWeb's own app
