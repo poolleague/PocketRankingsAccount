@@ -22,6 +22,12 @@ writes an audit entry. Startup schema changes remain idempotent and preserve
 existing data. `ux_person_credentials_user_name_ci` makes the username lookup
 contract and database uniqueness rule agree across letter casing.
 
+The existing `idn.entitlements` table now has an app-owned sequence for atomic
+first-connect beta grants. `EnsureBetaEntitlement` inserts only when the
+PersonId/product pair is absent and never rewrites a paid or manually granted
+row. Identity proof issuance checks both verified primary email and a current,
+unexpired entitlement.
+
 Rollback may remove runtime code but must not delete contacts, verification
 state, token/delivery evidence, opted-out preferences, requests, targets,
 undelivered messages, installation records, or lifecycle evidence. A restored

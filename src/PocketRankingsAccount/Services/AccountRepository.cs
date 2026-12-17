@@ -70,6 +70,7 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
             CREATE SEQUENCE IF NOT EXISTS secu.person_credentials_id_seq;
             CREATE SEQUENCE IF NOT EXISTS secu.person_sessions_id_seq;
             CREATE SEQUENCE IF NOT EXISTS secu.person_email_contacts_id_seq;
+            CREATE SEQUENCE IF NOT EXISTS idn.entitlements_id_seq;
 
             -- Plain integer PK, not GENERATED AS IDENTITY -- matching
             -- League's secu.login_accounts. Callers must assign a unique,
@@ -232,6 +233,10 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 expires_at timestamp with time zone NULL,
                 UNIQUE (person_id, product_type)
             );
+            SELECT setval(
+                'idn.entitlements_id_seq',
+                GREATEST(COALESCE((SELECT MAX(id) FROM idn.entitlements), 0) + 1, 1),
+                false);
 
             CREATE TABLE IF NOT EXISTS idn.issued_identity_tokens
             (
@@ -603,6 +608,58 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
             Add(command, "@expires_at", entitlement.ExpiresAt);
             command.ExecuteNonQuery();
         }
+    }
+
+    // Grants the reversible beta policy once per person/product without changing any paid or manually granted row.
+    public void EnsureBetaEntitlement(Guid personId, string productType, DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var transaction = connection.BeginTransaction();
+        var entitlementId = (int)(long)NewCommand(connection, transaction, "SELECT nextval('idn.entitlements_id_seq');").ExecuteScalar()!;
+        var inserted = false;
+        using (var command = NewCommand(connection, transaction, @"
+            INSERT INTO idn.entitlements(id,person_id,product_type,tier,source,granted_at,expires_at)
+            VALUES(@id,@person_id,@product_type,'standard','beta_included',@now,@expires_at)
+            ON CONFLICT(person_id,product_type) DO NOTHING;"))
+        {
+            Add(command, "@id", entitlementId);
+            Add(command, "@person_id", personId);
+            Add(command, "@product_type", productType);
+            Add(command, "@now", now);
+            Add(command, "@expires_at", BetaAccessPolicy.PlaceholderExpiresAt);
+            inserted = command.ExecuteNonQuery() == 1;
+        }
+        if (inserted)
+        {
+            using var audit = NewCommand(connection, transaction, @"
+                INSERT INTO data.audit_log(created_at,actor_person_id,actor_role,area,action,detail,target_type,target_id,source)
+                VALUES(@now,@person_id,'person','entitlement','beta_entitlement_granted','Beta-included product access granted','entitlement',@product_type,'AccountRepository');");
+            Add(audit, "@now", now);
+            Add(audit, "@person_id", personId);
+            Add(audit, "@product_type", productType);
+            audit.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    // Keeps authorization at Account's token boundary rather than trusting a consuming product to infer access.
+    public bool HasCurrentEntitlement(Guid personId, string productType, DateTime now)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        SetSchemaSearchPath(connection);
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT EXISTS(
+                SELECT 1 FROM idn.entitlements
+                WHERE person_id=@person_id AND product_type=@product_type
+                  AND (expires_at IS NULL OR expires_at>@now));";
+        Add(command, "@person_id", personId);
+        Add(command, "@product_type", productType);
+        Add(command, "@now", now);
+        return (bool)(command.ExecuteScalar() ?? false);
     }
 
     // ---- IssuedIdentityToken -------------------------------------------

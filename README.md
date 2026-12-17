@@ -49,6 +49,12 @@ issuance (JWT, RS256) is implemented with a published verification key at
 `/.well-known/jwks.json`. Tournament and Player Profile now contain separate,
 disabled-by-default verification receivers for the privacy directive contract.
 
+The disabled-by-default Player Profile connect flow requires authenticated,
+verified email and a current entitlement, uses only an owner-configured callback,
+and posts the five-minute signed proof in the form body rather than a URL. During
+the beta policy, first connect idempotently grants the documented
+`beta_included` Player Profile entitlement. No email or credential is shared.
+
 Deliberately narrower than PoolLeagueWeb's SecurityFoundationService: no
 single-active-session enforcement (a deliberate divergence, not an omission --
 see AGENTS.md). Cross-product sign-in still requires the Player Profile and

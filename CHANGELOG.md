@@ -7,6 +7,8 @@
 - Added provider-neutral disabled, Development sandbox, and SMTP transports; real provider activation remains disabled and unapproved.
 - Added metadata-only delivery history, suppressions, and durable purpose-separated keyed-hash abuse windows.
 - Expanded the Release suite from 11 to 21 tests and synchronized deployment, schema, and handoff documentation.
+- Added disabled-by-default fixed-callback Player Profile sign-in, beta entitlement creation at first handoff, and a five-minute signed identity proof delivered by form POST rather than URL.
+- Proved the complete Account-to-Player-Profile flow in disposable isolated PostgreSQL stacks; the Account suite now passes 22 tests.
 
 ## 0.4.0-development — 2026-09-15
 

@@ -77,6 +77,12 @@ destinations except `example.test`; SMTP requires an explicit host and sender.
 Provider purchase, credentials, DNS/sender activation, real delivery, and
 Production deployment remain owner-approval boundaries.
 
+Player Profile connect is also fail-closed and disabled by default. It accepts
+only the fixed `player_profile` product token and configured callback, requires
+verified email plus current entitlement, and posts the signed identity proof in
+an HTTPS form body. Never add a caller-supplied callback or put the proof in a
+URL.
+
 Still not implemented, each its own runtime-code phase requiring proposal
 + owner approval per PLATFORM_AGENTS.md Section 8:
 
@@ -87,7 +93,7 @@ Still not implemented, each its own runtime-code phase requiring proposal
 - No JSON fallback (unchanged from before) — `ConnectionStrings:PostgresDatabase`
   is required.
 
-Build-verified as of 2026-12-16: the Release solution tests pass 21/21. A real
+Build-verified as of 2026-12-17: the Release solution tests pass 22/22. A real
 provider, public routing, and deployment have not been activated.
 
 ## Player data privacy

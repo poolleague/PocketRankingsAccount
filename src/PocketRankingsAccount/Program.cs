@@ -35,6 +35,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddSingleton<AccountRepository>();
 builder.Services.AddSingleton<IAccountEmailAccessStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<AccountEmailDeliveryOptions>();
+builder.Services.AddSingleton<AccountProductConnectOptions>();
 builder.Services.AddSingleton<DisabledAccountEmailTransport>();
 builder.Services.AddSingleton<DeterministicFakeAccountEmailTransport>();
 builder.Services.AddSingleton<SmtpAccountEmailTransport>();
@@ -101,6 +102,7 @@ var app = builder.Build();
 app.Services.GetRequiredService<AccountRepository>();
 var security = app.Services.GetRequiredService<AccountSecurityFoundationService>();
 var emailOptions = app.Services.GetRequiredService<AccountEmailDeliveryOptions>();
+var productConnectOptions = app.Services.GetRequiredService<AccountProductConnectOptions>();
 
 if (!security.IsConfigured)
 {
@@ -121,6 +123,8 @@ if (emailOptions.ValidationError is { } emailConfigurationError)
     app.Logger.LogError("Account email delivery is fail-closed: {Reason}", emailConfigurationError);
 else if (emailOptions.Mode == AccountEmailTransportKinds.Disabled)
     app.Logger.LogWarning("Account email delivery is disabled. New accounts can be created, but verification and recovery messages will remain pending.");
+if (productConnectOptions.ValidationError is { } productConnectError)
+    throw new InvalidOperationException(productConnectError);
 
 app.UseForwardedHeaders();
 

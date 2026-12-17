@@ -109,6 +109,13 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
     // Confirms the durable Account identity without exposing whether a credential exists to anonymous callers.
     public bool PersonExists(Guid personId) => _repository.GetPersonByPersonId(personId) is { IsActive: true };
 
+    // Resolves only the authenticated Account identifier and never accepts a display name as identity evidence.
+    public Person? GetActivePerson(Guid personId) => _repository.GetPersonByPersonId(personId) is { IsActive: true } person ? person : null;
+
+    // Applies the documented beta-included policy at the first product handoff, not at unrelated Account signup.
+    public void EnsureBetaEntitlement(Guid personId, string productType, DateTime now) =>
+        _repository.EnsureBetaEntitlement(personId, productType, now);
+
     // Reauthenticates a signed-in person for an irreversible privacy action without creating a new session.
     public bool VerifyCurrentPassword(Guid personId, string password)
     {
@@ -197,8 +204,12 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
 
     public string IssueIdentityToken(Person person, string issuedToProductType, DateTime now)
     {
+        if (issuedToProductType is not (ProductTypes.League or ProductTypes.Tournament or ProductTypes.PlayerProfile or ProductTypes.Web))
+            throw new ArgumentOutOfRangeException(nameof(issuedToProductType));
         if (_repository.GetEmailStatus(person.PersonId)?.IsVerified != true)
             throw new InvalidOperationException("A verified primary email is required before Account can issue a cross-product identity handoff.");
+        if (!_repository.HasCurrentEntitlement(person.PersonId, issuedToProductType, now))
+            throw new InvalidOperationException("A current product entitlement is required before Account can issue a cross-product identity handoff.");
         var tokenId = Guid.NewGuid();
         var expiresAt = now.Add(IdentityTokenLifetime);
 
@@ -208,6 +219,7 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
             iss = "pocketrankings-account",
             sub = person.PersonId.ToString(),
             aud = issuedToProductType,
+            name = person.DisplayName,
             iat = ToUnixSeconds(now),
             exp = ToUnixSeconds(expiresAt),
             jti = tokenId.ToString()

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -44,13 +45,15 @@ public class AccountController : Controller
     private readonly PlayerDataPrivacyService _privacy;
     private readonly IPlayerDataPrivacyStore _privacyStore;
     private readonly AccountEmailAccessService _emailAccess;
+    private readonly AccountProductConnectOptions _productConnect;
 
-    public AccountController(AccountSecurityFoundationService security, PlayerDataPrivacyService privacy, IPlayerDataPrivacyStore privacyStore, AccountEmailAccessService emailAccess)
+    public AccountController(AccountSecurityFoundationService security, PlayerDataPrivacyService privacy, IPlayerDataPrivacyStore privacyStore, AccountEmailAccessService emailAccess, AccountProductConnectOptions productConnect)
     {
         _security = security;
         _privacy = privacy;
         _privacyStore = privacyStore;
         _emailAccess = emailAccess;
+        _productConnect = productConnect;
     }
 
     [HttpGet]
@@ -219,6 +222,26 @@ public class AccountController : Controller
         }
         Response.Cookies.Delete(AccountEmailAccessService.ResetSessionCookie, new CookieOptions { Path = "/Account/ResetPassword" });
         return RedirectToAction(nameof(Login), new { reset = "complete" });
+    }
+
+    // Issues only a fixed-audience, fixed-destination proof after verified email and current entitlement checks.
+    [Authorize]
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Connect(string product, string state)
+    {
+        if (!_productConnect.TryGetCallback(product, out var callback)) return NotFound();
+        if (string.IsNullOrWhiteSpace(state) || !Regex.IsMatch(state, "^[A-Za-z0-9_-]{43}$", RegexOptions.CultureInvariant)) return BadRequest();
+        if (!TryGetPersonId(out var personId)) return Challenge();
+        if (_emailAccess.GetStatus(personId)?.IsVerified != true)
+            return RedirectToAction(nameof(Email), new { status = "verification-required" });
+        var person = _security.GetActivePerson(personId);
+        if (person is null) return Challenge();
+
+        var now = DateTime.UtcNow;
+        _security.EnsureBetaEntitlement(personId, ProductTypes.PlayerProfile, now);
+        var token = _security.IssueIdentityToken(person, ProductTypes.PlayerProfile, now);
+        return View(new ProductConnectViewModel("Player Profile", callback, token, state));
     }
 
     [HttpPost]

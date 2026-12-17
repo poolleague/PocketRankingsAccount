@@ -79,11 +79,28 @@ public sealed class EmailAccessTests
     }
 
     [Fact]
+    public void ProductConnectUsesOnlyConfiguredFixedCallback()
+    {
+        var options = new AccountProductConnectOptions(Configuration(new Dictionary<string, string?>
+        {
+            ["Products:PlayerProfile:ConnectEnabled"] = "true",
+            ["Products:PlayerProfile:CallbackUrl"] = "https://players.example.test/access/complete"
+        }), new TestEnvironment { EnvironmentName = Environments.Production });
+
+        Assert.Null(options.ValidationError);
+        Assert.True(options.TryGetCallback(ProductTypes.PlayerProfile, out var callback));
+        Assert.Equal("https://players.example.test/access/complete", callback);
+        Assert.False(options.TryGetCallback("https://attacker.example", out _));
+    }
+
+    [Fact]
     public void SourceContainsRequiredEmailSecurityContracts()
     {
         var root = FindRoot();
         var repository = File.ReadAllText(Path.Combine(root, "src", "PocketRankingsAccount", "Services", "AccountRepository.cs"));
         var controller = File.ReadAllText(Path.Combine(root, "src", "PocketRankingsAccount", "Controllers", "AccountController.cs"));
+        var security = File.ReadAllText(Path.Combine(root, "src", "PocketRankingsAccount", "Services", "AccountSecurityFoundationService.cs"));
+        var connectView = File.ReadAllText(Path.Combine(root, "src", "PocketRankingsAccount", "Views", "Account", "Connect.cshtml"));
 
         Assert.Contains("secu.person_email_contacts", repository);
         Assert.Contains("secu.one_time_tokens", repository);
@@ -93,17 +110,24 @@ public sealed class EmailAccessTests
         Assert.Contains("security_generation=security_generation+1", repository);
         Assert.Contains("[ResponseCache(NoStore = true", controller);
         Assert.Contains("SameSite = SameSiteMode.Strict", controller);
+        Assert.Contains("EnsureBetaEntitlement", controller);
+        Assert.Contains("name = person.DisplayName", security);
+        Assert.Contains("method=\"post\"", connectView);
+        Assert.DoesNotContain("?token=", connectView, StringComparison.OrdinalIgnoreCase);
     }
 
     private static AccountEmailMessage Message(string destination) =>
         new(Guid.NewGuid(), destination, "Subject", "Text", "<p>Text</p>", AccountEmailTemplates.VerifyEmail);
 
-    private static IConfiguration Configuration() => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    private static IConfiguration Configuration() => Configuration(new Dictionary<string, string?>
     {
         ["Communications:Email:Mode"] = AccountEmailTransportKinds.Sandbox,
         ["Account:PublicOrigin"] = "http://localhost:8081",
         ["Security:FoundationHashKey"] = Convert.ToBase64String(Enumerable.Range(1, 32).Select(value => (byte)value).ToArray())
-    }).Build();
+    });
+
+    private static IConfiguration Configuration(Dictionary<string, string?> values) =>
+        new ConfigurationBuilder().AddInMemoryCollection(values).Build();
 
     private static string FindRoot()
     {

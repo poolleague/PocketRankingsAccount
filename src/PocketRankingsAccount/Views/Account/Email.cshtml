@@ -6,6 +6,7 @@
 <main>
     <h1>Email access</h1>
     @if (ViewBag.Status == "verified") { <p role="status">Your email is verified.</p> }
+    else if (ViewBag.Status == "verification-required") { <p role="alert">Verify your email, then start sign-in again from the product.</p> }
     else if (ViewBag.Status == "sent") { <p role="status">If verification is still needed, a new message was requested.</p> }
     else if (ViewBag.Status == "invalid") { <p role="alert">That verification link is invalid, expired, or already used.</p> }
     @if (Model is null) { <p>No email contact is configured.</p> }
