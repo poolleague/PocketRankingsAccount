@@ -84,12 +84,16 @@ public sealed class EmailAccessTests
         var options = new AccountProductConnectOptions(Configuration(new Dictionary<string, string?>
         {
             ["Products:PlayerProfile:ConnectEnabled"] = "true",
-            ["Products:PlayerProfile:CallbackUrl"] = "https://players.example.test/access/complete"
+            ["Products:PlayerProfile:CallbackUrl"] = "https://players.example.test/access/complete",
+            ["Products:Tournament:ConnectEnabled"] = "true",
+            ["Products:Tournament:CallbackUrl"] = "https://tournament.example.test/player-access/complete"
         }), new TestEnvironment { EnvironmentName = Environments.Production });
 
         Assert.Null(options.ValidationError);
         Assert.True(options.TryGetCallback(ProductTypes.PlayerProfile, out var callback));
         Assert.Equal("https://players.example.test/access/complete", callback);
+        Assert.True(options.TryGetCallback(ProductTypes.Tournament, out var tournamentCallback));
+        Assert.Equal("https://tournament.example.test/player-access/complete", tournamentCallback);
         Assert.False(options.TryGetCallback("https://attacker.example", out _));
     }
 

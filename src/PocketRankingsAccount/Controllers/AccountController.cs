@@ -239,9 +239,10 @@ public class AccountController : Controller
         if (person is null) return Challenge();
 
         var now = DateTime.UtcNow;
-        _security.EnsureBetaEntitlement(personId, ProductTypes.PlayerProfile, now);
-        var token = _security.IssueIdentityToken(person, ProductTypes.PlayerProfile, now);
-        return View(new ProductConnectViewModel("Player Profile", callback, token, state));
+        var productName = product == ProductTypes.PlayerProfile ? "Player Profile" : "Tournament";
+        _security.EnsureBetaEntitlement(personId, product, now);
+        var token = _security.IssueIdentityToken(person, product, now);
+        return View(new ProductConnectViewModel(productName, callback, token, state));
     }
 
     [HttpPost]

@@ -54,6 +54,8 @@ verified email and a current entitlement, uses only an owner-configured callback
 and posts the five-minute signed proof in the form body rather than a URL. During
 the beta policy, first connect idempotently grants the documented
 `beta_included` Player Profile entitlement. No email or credential is shared.
+The same fixed-callback contract is configurable for Tournament but remains
+disabled until Tournament finishes and validates its player-registration receiver.
 
 Deliberately narrower than PoolLeagueWeb's SecurityFoundationService: no
 single-active-session enforcement (a deliberate divergence, not an omission --

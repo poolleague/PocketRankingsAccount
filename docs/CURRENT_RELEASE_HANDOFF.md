@@ -11,6 +11,8 @@ configured callback, verified-email and current-entitlement enforcement,
 idempotent beta-included entitlement on first connect, and a five-minute RS256
 identity proof delivered in an auto-submitted form body. The proof contains
 PersonId and display name, never email or credentials.
+Tournament has a separate disabled-by-default fixed callback using the same
+audience-bound proof; its consumer remains work in progress in the Tournament repository.
 
 Previously implemented and retained: authenticated Account home, password-confirmed irreversible player-data opt-out, durable preference/request/three product targets, pending outbox messages, redacted audit entry, processing-status UI, a short-lived signed privacy-directive contract, an isolated-product installation/lifecycle schema, and a tested provider-neutral lifecycle state machine.
 
