@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using PocketRankingsAccount.Models;
 using PocketRankingsAccount.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,6 +34,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // than holding one open connection for the app's lifetime, so a singleton
 // is safe here -- there's no per-request state to isolate.
 builder.Services.AddSingleton<AccountRepository>();
+builder.Services.AddSingleton<IProductInstallationConnectStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<IAccountEmailAccessStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<AccountEmailDeliveryOptions>();
 builder.Services.AddSingleton<AccountProductConnectOptions>();

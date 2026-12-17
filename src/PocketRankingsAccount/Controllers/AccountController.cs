@@ -224,13 +224,13 @@ public class AccountController : Controller
         return RedirectToAction(nameof(Login), new { reset = "complete" });
     }
 
-    // Issues only a fixed-audience, fixed-destination proof after verified email and current entitlement checks.
+    // Issues only an installation-registry destination proof; free player registration never grants organizer access.
     [Authorize]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public IActionResult Connect(string product, string state)
+    public IActionResult Connect(string product, string state, string? installation = null)
     {
-        if (!_productConnect.TryGetCallback(product, out var callback)) return NotFound();
+        if (!_productConnect.TryGetTarget(product, installation, out var target)) return NotFound();
         if (string.IsNullOrWhiteSpace(state) || !Regex.IsMatch(state, "^[A-Za-z0-9_-]{43}$", RegexOptions.CultureInvariant)) return BadRequest();
         if (!TryGetPersonId(out var personId)) return Challenge();
         if (_emailAccess.GetStatus(personId)?.IsVerified != true)
@@ -239,10 +239,10 @@ public class AccountController : Controller
         if (person is null) return Challenge();
 
         var now = DateTime.UtcNow;
-        var productName = product == ProductTypes.PlayerProfile ? "Player Profile" : "Tournament";
-        _security.EnsureBetaEntitlement(personId, product, now);
-        var token = _security.IssueIdentityToken(person, product, now);
-        return View(new ProductConnectViewModel(productName, callback, token, state));
+        if (target.Purpose == IdentityHandoffPurposes.ProductAccess)
+            _security.EnsureBetaEntitlement(personId, product, now);
+        var token = _security.IssueIdentityToken(person, product, target.Purpose, target.InstallationKey, now);
+        return View(new ProductConnectViewModel(target.ProductName, target.CallbackUrl, token, state));
     }
 
     [HttpPost]

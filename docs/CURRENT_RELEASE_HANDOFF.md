@@ -1,7 +1,7 @@
 # Current Release Handoff
 
 Branch: `codex/account-verified-email-access`
-Development version: 0.5.0
+Development version: 0.6.0
 Deployment: none; no DNS, Sandbox, Production, tag, or GitHub Release.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
@@ -11,8 +11,15 @@ configured callback, verified-email and current-entitlement enforcement,
 idempotent beta-included entitlement on first connect, and a five-minute RS256
 identity proof delivered in an auto-submitted form body. The proof contains
 PersonId and display name, never email or credentials.
-Tournament has a separate disabled-by-default fixed callback using the same
-audience-bound proof; its consumer remains work in progress in the Tournament repository.
+Tournament uses a separate disabled-by-default player-registration purpose;
+its callback is resolved from the ready installation registry rather than a
+single configured destination.
+
+Version 0.6.0 replaces the single Tournament callback with a ready-installation
+registry lookup. Free player registration receives an installation-bound,
+five-minute `tournament_player_registration` proof with `player_free` access;
+it neither grants nor consumes the operator's organizer entitlement. The
+Tournament consumer now verifies and consumes this proof on its separate branch.
 
 Previously implemented and retained: authenticated Account home, password-confirmed irreversible player-data opt-out, durable preference/request/three product targets, pending outbox messages, redacted audit entry, processing-status UI, a short-lived signed privacy-directive contract, an isolated-product installation/lifecycle schema, and a tested provider-neutral lifecycle state machine.
 

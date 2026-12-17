@@ -93,7 +93,10 @@ Still not implemented, each its own runtime-code phase requiring proposal
 - No JSON fallback (unchanged from before) — `ConnectionStrings:PostgresDatabase`
   is required.
 
-Build-verified as of 2026-12-17: the Release solution tests pass 22/22. A real
+Build-verified as of 2026-12-17: the Release solution tests pass 22/22. Ready
+Tournament installations now supply their own registry-controlled callback,
+and free player registration uses a purpose- and installation-bound proof
+without granting organizer entitlement. A real
 provider, public routing, and deployment have not been activated.
 
 ## Player data privacy
