@@ -6,4 +6,32 @@ Version 0.3.0 adds `data.player_data_preferences`, `data.player_data_requests`, 
 
 Version 0.4.0 adds `data.product_installations`, `data.product_lifecycle_history`, and the append-only `data.reject_lifecycle_history_mutation()` trigger. The registry records one League or Tournament purchase installation, its opaque installation key, current lifecycle state, immediate access-disable time, exact 61-day deletion due time, legal-hold state/reason, and deletion completion. Lifecycle history records every state transition and reason without storing customer operational data. The schema is orchestration evidence only; each product database, stack, credentials, storage, and backups remain isolated.
 
-Rollback may remove runtime code but must not delete opted-out preferences, requests, targets, undelivered messages, installation records, or lifecycle evidence. A restored database must replay completed privacy directives before accepting normal projection traffic. Provider deletion is forward-recovery only and cannot be represented as complete until separately implemented verification proves the stack, database, storage, and expired backups are gone.
+Version 0.5.0 adds Account-owned email access and delivery metadata:
+
+- `secu.person_email_contacts` stores the primary contact and verification time. The address never crosses into another product.
+- `secu.one_time_tokens` stores only 64-character keyed hashes for email verification, password recovery, and the path-scoped reset session. Purpose, expiry, consume, and revoke state make each handoff bounded and single-use.
+- `secu.abuse_windows` stores purpose-separated keyed hashes for subject and request source in fixed windows; writes prune rows older than two days.
+- `comm.outbound_messages` and `comm.delivery_attempts` retain template, outcome, transport, and bounded result-code metadata. They intentionally omit destination, rendered content, provider credentials/identifiers, and usable tokens.
+- `comm.suppressions` prevents new delivery-token creation for a suppressed contact.
+
+Signup creates person, credential, and primary email atomically. Verification
+atomically consumes the token and marks the contact verified. Password reset
+atomically consumes the reset session, replaces the password hash, increments
+the security generation, revokes every active session and one-time token, and
+writes an audit entry. Startup schema changes remain idempotent and preserve
+existing data. `ux_person_credentials_user_name_ci` makes the username lookup
+contract and database uniqueness rule agree across letter casing.
+
+The existing `idn.entitlements` table now has an app-owned sequence for atomic
+first-connect beta grants. `EnsureBetaEntitlement` inserts only when the
+PersonId/product pair is absent and never rewrites a paid or manually granted
+row. Identity proof issuance checks both verified primary email and a current,
+unexpired entitlement.
+
+Rollback may remove runtime code but must not delete contacts, verification
+state, token/delivery evidence, opted-out preferences, requests, targets,
+undelivered messages, installation records, or lifecycle evidence. A restored
+database must replay completed privacy directives before accepting normal
+projection traffic. Provider deletion is forward-recovery only and cannot be
+represented as complete until separately implemented verification proves the
+stack, database, storage, and expired backups are gone.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0-development — 2026-12-16
+
+- Added atomic email-backed signup, masked verification status/resend, and a verified-email gate on cross-product identity handoffs.
+- Added neutral email-first password recovery with purpose-bound, keyed-hashed, expiring, single-use handoffs and session-revoking password reset.
+- Added provider-neutral disabled, Development sandbox, and SMTP transports; real provider activation remains disabled and unapproved.
+- Added metadata-only delivery history, suppressions, and durable purpose-separated keyed-hash abuse windows.
+- Expanded the Release suite from 11 to 21 tests and synchronized deployment, schema, and handoff documentation.
+- Added disabled-by-default fixed-callback Player Profile sign-in, beta entitlement creation at first handoff, and a five-minute signed identity proof delivered by form POST rather than URL.
+- Proved the complete Account-to-Player-Profile flow in disposable isolated PostgreSQL stacks; the Account suite now passes 22 tests.
+
 ## 0.4.0-development — 2026-09-15
 
 - Added a provider-neutral isolated-product installation registry and append-only lifecycle history.

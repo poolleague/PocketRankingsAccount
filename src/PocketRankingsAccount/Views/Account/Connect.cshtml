@@ -1,0 +1,17 @@
+@model ProductConnectViewModel
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="no-referrer" /><title>Continue to @Model.ProductName - Pocket Rankings</title></head>
+<body>
+<main>
+    <h1>Continue to @Model.ProductName</h1>
+    <p>Your Account identity is verified. No password or email address will be shared.</p>
+    <form id="product-connect" action="@Model.CallbackUrl" method="post" autocomplete="off">
+        <input type="hidden" name="Token" value="@Model.Token" />
+        <input type="hidden" name="State" value="@Model.State" />
+        <button type="submit">Continue</button>
+    </form>
+</main>
+<script>document.getElementById('product-connect').submit();</script>
+</body>
+</html>

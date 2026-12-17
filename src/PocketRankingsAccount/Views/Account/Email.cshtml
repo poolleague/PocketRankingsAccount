@@ -1,0 +1,25 @@
+@model PocketRankingsAccount.Models.EmailContactStatus
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Email access - Pocket Rankings</title></head>
+<body>
+<main>
+    <h1>Email access</h1>
+    @if (ViewBag.Status == "verified") { <p role="status">Your email is verified.</p> }
+    else if (ViewBag.Status == "verification-required") { <p role="alert">Verify your email, then start sign-in again from the product.</p> }
+    else if (ViewBag.Status == "sent") { <p role="status">If verification is still needed, a new message was requested.</p> }
+    else if (ViewBag.Status == "invalid") { <p role="alert">That verification link is invalid, expired, or already used.</p> }
+    @if (Model is null) { <p>No email contact is configured.</p> }
+    else
+    {
+        <p><strong>@Model.MaskedEmail</strong></p>
+        <p>Status: @(Model.IsVerified ? "Verified" : "Verification required")</p>
+        @if (!Model.IsVerified)
+        {
+            <form asp-action="ResendVerification" method="post"><button type="submit">Resend verification email</button></form>
+        }
+    }
+    <p><a asp-controller="Home" asp-action="Index">Return to Account</a></p>
+</main>
+</body>
+</html>

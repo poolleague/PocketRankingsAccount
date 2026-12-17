@@ -27,6 +27,11 @@
             <input asp-for="UserName" autocomplete="username" />
         </div>
         <div>
+            <label asp-for="Email"></label><br />
+            <input asp-for="Email" type="email" autocomplete="email" required maxlength="320" />
+            <p><small>We use this only for account verification, access, and recovery.</small></p>
+        </div>
+        <div>
             <label asp-for="Password"></label><br />
             <input asp-for="Password" type="password" autocomplete="new-password" />
             <p><small>At least @PasswordService.MinimumPasswordLength characters.</small></p>
