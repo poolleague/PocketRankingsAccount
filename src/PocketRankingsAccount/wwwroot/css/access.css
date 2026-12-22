@@ -1,0 +1,36 @@
+/* Keep identity forms readable, keyboard-accessible and touch-sized without changing their submission behavior. */
+html { font-family: system-ui, sans-serif; color: #16231d; background: #f5f4ef; }
+body { margin: 0; }
+.access-page { max-width: 32rem; margin: 0 auto; padding: clamp(1rem, 5vw, 2rem); line-height: 1.5; }
+.access-page form { display: grid; gap: 1rem; }
+.access-page form div { display: grid; gap: .3rem; }
+.access-page form br { display: none; }
+.access-page label { font-weight: 650; }
+.access-page input:not([type="hidden"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: .55rem .7rem;
+    border: 1px solid #66746b;
+    border-radius: .35rem;
+    font: inherit;
+    color: #16231d;
+    background: #fff;
+}
+.access-page button {
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    padding: .65rem 1rem;
+    border: 0;
+    border-radius: .4rem;
+    background: #176243;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.access-page a { display: inline-flex; align-items: center; min-height: 44px; color: #176243; font-weight: 650; }
+.access-page :focus-visible { outline: 3px solid #176243; outline-offset: 3px; }
+.access-page small { font-size: .9rem; }
+.access-page p { margin: .5rem 0; }

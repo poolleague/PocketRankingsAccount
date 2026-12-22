@@ -35,7 +35,14 @@ Account image, started isolated PostgreSQL 16, and verified the additive
 `public_origin` and `identity_callback_url` installation-registry columns.
 Real email, DNS, provider credentials, and Production delivery remained off.
 
-Full browser verification/consumption and privacy workflows,
-identity-handoff receivers, live delivery/acknowledgement/retry handling,
-accessibility, responsive browser checks, encrypted key-ring persistence,
-restore exercises, and load/security gates remain required before launch.
+Version 0.7.0 adds 14 automated hosting-security cases to the 22 prior
+cases (36 total): explicit trusted proxy and host allowlist, required and
+distinct hashes, RSA key size and public/private separation, encrypted ring
+persistence across recreation, installation isolation, certificate overlap,
+and plaintext/missing certificate refusal.
+
+The local Production-mode walkthrough exercised verified Account proof
+consumption, encrypted session/signing-key persistence, database outage,
+private TLS transport and protected restoration. Complete the exact remote
+Sandbox browser/security/accessibility/load gate, privacy dispatch and
+acknowledgement handling, and real email/provider activation before launch.

@@ -1,23 +1,25 @@
 @model LoginViewModel
 <!--
-    Intentionally minimal and unstyled -- no UI/UX design has been done for
-    Account yet. This exists to prove the login flow works end to end, not
-    as a finished page. No shared _Layout.cshtml either, for the same
-    reason: adopting one now would mean guessing at site-wide navigation
-    and branding that hasn't been designed.
+    The form shares accessible touch and keyboard styling with the other
+    Account access pages. Broader navigation remains a separate phase.
 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Sign in to your Pocket Rankings Account and access your verified profile and tournament registrations." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="~/css/access.css" asp-append-version="true" />
     <title>Sign In - Pocket Rankings Account</title>
 </head>
 <body>
+<main class="access-page">
     <h1>Sign In</h1>
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p style="color:#b00020">@Model.Error</p>
+        <p role="alert" style="color:#b00020">@Model.Error</p>
     }
 
     <form asp-action="Login" method="post">
@@ -35,5 +37,6 @@
 
     <p><a asp-action="Signup">Create an account</a></p>
     <p><a asp-action="ForgotPassword">Forgot your password?</a></p>
+</main>
 </body>
 </html>

@@ -1,20 +1,24 @@
 @model SignupViewModel
 <!--
-    Intentionally minimal and unstyled -- see the comment in Login.cshtml
-    for why. Proves the signup flow works end to end, not a finished page.
+    Preserve the same accessible form and touch target pattern as sign-in.
 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Create your Pocket Rankings Account to register for tournaments and connect your player profile." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="~/css/access.css" asp-append-version="true" />
     <title>Create Account - Pocket Rankings Account</title>
 </head>
 <body>
+<main class="access-page">
     <h1>Create Account</h1>
 
     @if (!string.IsNullOrEmpty(Model.Error))
     {
-        <p style="color:#b00020">@Model.Error</p>
+        <p role="alert" style="color:#b00020">@Model.Error</p>
     }
 
     <form asp-action="Signup" method="post">
@@ -40,5 +44,6 @@
     </form>
 
     <p><a asp-action="Login">Already have an account? Sign in</a></p>
+</main>
 </body>
 </html>

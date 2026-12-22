@@ -1,9 +1,9 @@
 @model ProductConnectViewModel
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="no-referrer" /><title>Continue to @Model.ProductName - Pocket Rankings</title></head>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="referrer" content="no-referrer" /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><link rel="stylesheet" href="~/css/access.css" asp-append-version="true" /><title>Continue to @Model.ProductName - Pocket Rankings</title></head>
 <body>
-<main>
+<main class="access-page">
     <h1>Continue to @Model.ProductName</h1>
     <p>Your Account identity is verified. No password or email address will be shared.</p>
     <form id="product-connect" action="@Model.CallbackUrl" method="post" autocomplete="off">

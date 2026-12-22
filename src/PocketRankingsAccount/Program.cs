@@ -2,16 +2,28 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PocketRankingsAccount.Models;
 using PocketRankingsAccount.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+ProductionHostingSecurity.AddSecretFiles(builder.Configuration);
+using var hostingSecurity = ProductionHostingSecurity.Configure(builder, "pocketrankings-account");
+if (!builder.Environment.IsDevelopment())
+{
+    ProductionHostingSecurity.RequireHashKey(builder.Configuration, "Security:FoundationHashKey");
+    ProductionHostingSecurity.RequireRsaKey(builder.Configuration, "Security:TokenSigningPrivateKeyPem", privateKey: true);
+}
 
 // Console logging works consistently for local runs and Docker deployments,
 // matching PoolLeagueWeb's Program.cs.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
+// Request-start diagnostics include query strings, including one-time email handoffs; never retain them in deployed logs.
+if (!builder.Environment.IsDevelopment())
+    builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 // MVC powers the Controllers + Views folders, matching PoolLeagueWeb.
 builder.Services.AddControllersWithViews(options =>
@@ -19,14 +31,12 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 });
 
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
+builder.Services.AddHealthChecks().AddCheck<AccountReadinessCheck>("account_database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
+builder.Services.AddAntiforgery(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Caddy is intended to be the only public ingress, matching
-    // PoolLeagueWeb -- not yet true today, since nothing routes to this
-    // service publicly yet (see PLATFORM_AGENTS.md Section 1 open item).
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
 // Singleton, matching PoolLeagueWeb's builder.Services.AddSingleton<LeagueRepository>().
@@ -94,6 +104,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 var app = builder.Build();
+if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
 // DI singletons are lazy -- nothing constructs AccountRepository (and runs
 // its startup schema creation) until something requests one. No controller
@@ -122,7 +133,10 @@ if (security.IsUsingEphemeralSigningKey)
         "them at all. Fine for local dev; do not run Production this way.");
 }
 if (emailOptions.ValidationError is { } emailConfigurationError)
+{
+    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException(emailConfigurationError);
     app.Logger.LogError("Account email delivery is fail-closed: {Reason}", emailConfigurationError);
+}
 else if (emailOptions.Mode == AccountEmailTransportKinds.Disabled)
     app.Logger.LogWarning("Account email delivery is disabled. New accounts can be created, but verification and recovery messages will remain pending.");
 if (productConnectOptions.ValidationError is { } productConnectError)
@@ -154,9 +168,10 @@ app.UseAuthorization();
 
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 
-// Minimal health endpoint so the hosting pipeline can be verified end to
-// end without depending on any controller/view work being finished.
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "account" }));
+// Separate web-process liveness from database/schema readiness, retaining the existing health route.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = WriteHealthAsync });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready"), ResponseWriter = WriteHealthAsync });
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready"), ResponseWriter = WriteHealthAsync });
 
 // The "published public key" PLATFORM_AGENTS.md Section 2.1 describes --
 // standard location (RFC 7517 / OpenID Connect convention) for other
@@ -167,3 +182,7 @@ app.MapGet("/.well-known/jwks.json", (AccountSecurityFoundationService security)
     Results.Json(security.GetJsonWebKeySet()));
 
 app.Run();
+
+// Return a bounded status without database details or exception messages.
+static Task WriteHealthAsync(HttpContext context, HealthReport report) =>
+    context.Response.WriteAsJsonAsync(new { status = report.Status == HealthStatus.Healthy ? "ok" : "unavailable", service = "account" });

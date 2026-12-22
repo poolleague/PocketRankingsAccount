@@ -1,7 +1,7 @@
 @model PlayerDataPrivacyStatus
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Privacy &amp; Player Data - Pocket Rankings Account</title>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><title>Privacy &amp; Player Data - Pocket Rankings Account</title>
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:2rem;color:#16231d;background:#f5f4ef}main{background:#fff;border:1px solid #d7ddd8;border-radius:14px;padding:clamp(1.2rem,4vw,2.2rem)}h1{line-height:1.1}.warning{border-left:5px solid #9d3d25;background:#fff4ef;padding:1rem}.status{background:#e6f1e9;padding:1rem;border-radius:8px}label{display:block;margin:1rem 0;font-weight:650}input[type=password]{display:block;width:100%;max-width:420px;padding:.7rem;margin-top:.35rem;font-size:1rem}.check{display:flex;gap:.7rem;align-items:flex-start}.check input{margin-top:.25rem}button{background:#8f2f1c;color:#fff;border:0;border-radius:7px;padding:.8rem 1rem;font-weight:700;min-height:44px}.errors{color:#8f2f1c}li{margin:.45rem 0}a{color:#176243}</style></head>
 <body><main><p><a asp-controller="Home" asp-action="Index">← Account home</a></p><h1>Privacy &amp; Player Data</h1>
 @if (Model.IsOptedOut) {

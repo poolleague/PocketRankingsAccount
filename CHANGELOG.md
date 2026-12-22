@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0-development — Unreleased
+
+- Added fail-closed Production-mode startup with explicit persistent Account
+  signing and hash keys, independently encrypted persistent session keys,
+  exact trusted proxy and hostname allowlist.
+- Added isolated no-host-port Production manifest, mounted secret-file
+  settings, unprivileged application container, schema-aware readiness and
+  protected cookie configuration. Request-start diagnostics no longer retain
+  URL query parameters in deployed Account logs.
+- Corrected mobile viewport, landmark and touch-target issues in access
+  forms and added basic public page metadata and the shared product favicon.
+- No schema changes or live provider, DNS, or Production activation.
+
 ## 0.6.0-development — 2026-12-17
 
 - Added Account-registry resolution for ready Tournament installations, including owner-controlled public origins and identity callback URLs.

@@ -5,7 +5,8 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-pocketrankingsaccount}
       POSTGRES_USER: ${POSTGRES_USER:-pocketrankingsaccount}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-long-random-password-before-launch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local-only PostgreSQL password}
+    networks: [account-private]
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +25,7 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ConnectionStrings__PostgresDatabase: Host=postgres;Port=5432;Database=${POSTGRES_DB:-pocketrankingsaccount};Username=${POSTGRES_USER:-pocketrankingsaccount};Password=${POSTGRES_PASSWORD:-change-this-long-random-password-before-launch}
+      ConnectionStrings__PostgresDatabase: Host=postgres;Port=5432;Database=${POSTGRES_DB:-pocketrankingsaccount};Username=${POSTGRES_USER:-pocketrankingsaccount};Password=${POSTGRES_PASSWORD:?Set a local-only PostgreSQL password}
       # Required for login/signup/sessions to work at all -- see
       # .env.example for how to generate one. Empty by default so a
       # misconfigured deployment fails loudly (a startup warning, then an
@@ -47,17 +48,15 @@ services:
       Products__PlayerProfile__ConnectEnabled: ${PLAYER_PROFILE_CONNECT_ENABLED:-false}
       Products__PlayerProfile__CallbackUrl: ${PLAYER_PROFILE_CALLBACK_URL:-}
     ports:
-      # Host port mapping is for local dev/testing convenience only, while
-      # nothing else routes to this service yet. PoolLeagueWeb's own app
-      # container uses `expose:` only, relying entirely on Caddy -- once
-      # Caddy joins this project's network to route
-      # account.pocketrankings.com here (PLATFORM_AGENTS.md Section 1 open
-      # item), reconsider switching this to `expose:` only to match.
-      - "${HOST_PORT:-8081}:8080"
+      # Loopback-only for local Development. The standalone Production
+      # manifest has no application or database host port.
+      - "127.0.0.1:${HOST_PORT:-8081}:8080"
+    networks: [account-private, account-local]
 
-# No networks: block defined on purpose. Compose creates one default
-# network scoped to just this file's services, which is what gives Account
-# its own subnet, separate from PoolLeagueWeb's -- see PLATFORM_AGENTS.md
-# Section 1.
+# Local access belongs only to this product. The database has no host port or egress.
+networks:
+  account-private:
+    internal: true
+  account-local:
 volumes:
   postgres_data:
