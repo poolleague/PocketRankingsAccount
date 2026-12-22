@@ -217,6 +217,27 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
         if (purpose == IdentityHandoffPurposes.TournamentPlayerRegistration
             && (issuedToProductType != ProductTypes.Tournament || string.IsNullOrWhiteSpace(installationKey)))
             throw new InvalidOperationException("Tournament player registration must be bound to one approved installation.");
+        if (purpose is not (IdentityHandoffPurposes.ProductAccess or IdentityHandoffPurposes.TournamentPlayerRegistration))
+            throw new InvalidOperationException("Unsupported identity handoff purpose.");
+        return SignIdentityToken(person, issuedToProductType, purpose, installationKey, now);
+    }
+
+    // Only this path may sign an organizer proof, and it never creates an entitlement.
+    public OrganizerConnectProof? IssueOrganizerIdentityToken(Person person, string installationKey, string challenge, DateTime now, bool development)
+    {
+        if (!OrganizerAccessContract.ValidInstallation(installationKey) || !OrganizerAccessContract.ValidChallenge(challenge))
+            return null;
+        var target = _repository.FindOrganizerConnectTarget(person.PersonId, installationKey, now);
+        if (target is null || !OrganizerAccessContract.ValidCallback(target, development)) return null;
+        var token = SignIdentityToken(person, ProductTypes.Tournament, IdentityHandoffPurposes.TournamentOrganizerAccess,
+            installationKey, now, target.Generation, challenge);
+        return new(target.CallbackUrl, token);
+    }
+
+    // The signed state challenge and generation bind the organizer handoff to this browser and current credential.
+    private string SignIdentityToken(Person person, string issuedToProductType, string purpose, string? installationKey,
+        DateTime now, long? generation = null, string? challenge = null)
+    {
         var tokenId = Guid.NewGuid();
         var expiresAt = now.Add(IdentityTokenLifetime);
 
@@ -230,6 +251,8 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
             purpose,
             installation = installationKey,
             access = purpose == IdentityHandoffPurposes.TournamentPlayerRegistration ? "player_free" : "entitled",
+            generation,
+            state = challenge,
             iat = ToUnixSeconds(now),
             exp = ToUnixSeconds(expiresAt),
             jti = tokenId.ToString()
@@ -248,7 +271,10 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
             PersonId = person.PersonId,
             IssuedAt = now,
             ExpiresAt = expiresAt,
-            IssuedToProductType = issuedToProductType
+            IssuedToProductType = issuedToProductType,
+            Purpose = purpose,
+            InstallationKey = installationKey,
+            AccountGeneration = generation
         });
         AppendAudit(person.PersonId, "auth", "token_issued", $"Identity token issued for {issuedToProductType}", now);
 

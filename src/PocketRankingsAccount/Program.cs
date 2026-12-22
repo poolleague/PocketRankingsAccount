@@ -141,6 +141,13 @@ else if (emailOptions.Mode == AccountEmailTransportKinds.Disabled)
     app.Logger.LogWarning("Account email delivery is disabled. New accounts can be created, but verification and recovery messages will remain pending.");
 if (productConnectOptions.ValidationError is { } productConnectError)
     throw new InvalidOperationException(productConnectError);
+if (builder.Configuration.GetValue<bool>("OrganizerAccess:Enabled"))
+{
+    var privateHost = builder.Configuration["OrganizerAccess:PrivateHost"];
+    if (!OrganizerAccessContract.ValidPrivateGatewayHost(privateHost, builder.Configuration["Account:PublicOrigin"], app.Environment.IsDevelopment()) ||
+        (!app.Environment.IsDevelopment() && !(builder.Configuration["AllowedHosts"] ?? "").Split(';', StringSplitOptions.TrimEntries).Contains(privateHost, StringComparer.OrdinalIgnoreCase)))
+        throw new InvalidOperationException("OrganizerAccess:PrivateHost must be one exact private gateway hostname in AllowedHosts.");
+}
 
 app.UseForwardedHeaders();
 

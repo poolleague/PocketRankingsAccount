@@ -90,7 +90,7 @@ Still not implemented, each its own runtime-code phase requiring proposal
 
 - Caddy routing / public DNS for `account.pocketrankings.com` — touches
   PoolLeagueWeb's own repo; see PLATFORM_AGENTS.md Section 1.
-- Production Tournament organizer entitlement/administrator handoff.
+- Activate and certify the implemented Tournament Owner access against an approved private gateway and installation registry. Delegated invitations remain separate.
 - Live privacy dispatch, purchase/provisioning and provider activation.
 - No JSON fallback (unchanged from before) — `ConnectionStrings:PostgresDatabase`
   is required.

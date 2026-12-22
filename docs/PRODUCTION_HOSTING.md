@@ -1,6 +1,6 @@
 # Account Production-mode hosting
 
-Version 0.7.0 development candidate. Run private Sandbox certification
+Version 0.8.0 development candidate. Run private Sandbox certification
 before any Production launch. This manifest is an operational contract; it
 does not authorize DNS, live secrets, provider activation or Production changes.
 
@@ -149,3 +149,7 @@ email or payment delivery. The live health endpoints return bounded status
 and never include database or connection details. Proxy access log rules must
 omit/redact query strings and authorization/cookie headers, especially email
 handoffs and callback correlation state.
+
+## Tournament Organizer access
+
+Disabled by default. Enable via `OrganizerAccess__Enabled` only after the approved registry and private route exist. `OrganizerAccess__PrivateHost` is the exact private TLS gateway hostname in AllowedHosts. Public ingress returns 404 for /internal/*; a private app-only gateway routes exclusively /internal/organizer-access/check to Account, with HTTPS forwarding from the trusted proxy and no published private listener. Register the exact ready owned installation, verified person, current Tournament entitlement, public origin, separate /organizer-access/complete callback and installation RSA public check key validity range. Rotate by registering the replacement public key before switching the installation signer, then revoke the old key. No installation private key is stored in Account. Each signed check is read-only and queries current state even if a request is duplicated in its short signed window. Cancellation, key/proof revocation, expired entitlement and credential-generation changes deny immediately. Use HTTPS sibling browser origins for the host-only state cookie. No live provider, DNS or secret activation is included.

@@ -46,3 +46,5 @@ consumption, encrypted session/signing-key persistence, database outage,
 private TLS transport and protected restoration. Complete the exact remote
 Sandbox browser/security/accessibility/load gate, privacy dispatch and
 acknowledgement handling, and real email/provider activation before launch.
+
+Version 0.8.0 adds 12 cases (48 total) for exact organizer callback, canonical installation, signed field binding, tampering, wrong key, private-key rejection and time-window refusal. Local acceptance includes purpose/installation/owner mismatch, browser-state replay, current entitlement, cancellation, key/generation revocation, private route exclusion, outage and protected backup/restore. Use only fictional data and temporary keys.

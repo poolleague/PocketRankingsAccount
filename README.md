@@ -72,8 +72,9 @@ The local Compose manifest publishes Account only on loopback.
 Deliberately narrower than PoolLeagueWeb's SecurityFoundationService: no
 single-active-session enforcement (a deliberate divergence, not an omission --
 see AGENTS.md). Verified Player Profile sign-in and Tournament player
-registration are implemented. Tournament organizer identity and entitlement
-handoff remain a separate launch prerequisite.
+registration are implemented. Tournament Owner sign-in now uses a verified installation-bound handoff and a
+private, signed live-entitlement decision. Enable it only after configuring
+the exact registry callback, signing key and private gateway.
 
 Not yet wired: Caddy routing / public DNS. The local container is reachable
 through a loopback-only mapping; the Production manifest has no published
