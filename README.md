@@ -62,12 +62,20 @@ It does not grant or consume an organizer entitlement. The Tournament receiver
 is implemented but both products remain disabled until exact deployment keys
 and routing receive separate approval.
 
+Version 0.7.0 adds the Production-mode hosting posture. Deploy with the
+standalone `docker-compose.production.yml`, a dedicated private database
+and ingress network, exact trusted proxy/hosts, persistent signing key and
+encrypted installation-scoped session key ring. See
+`docs/PRODUCTION_HOSTING.md` for the secret-mount and recovery contract.
+The local Compose manifest publishes Account only on loopback.
+
 Deliberately narrower than PoolLeagueWeb's SecurityFoundationService: no
 single-active-session enforcement (a deliberate divergence, not an omission --
-see AGENTS.md). Cross-product sign-in still requires the Player Profile and
-Tournament organizer receivers to consume Account's entitled identity handoff.
+see AGENTS.md). Verified Player Profile sign-in and Tournament player
+registration are implemented. Tournament organizer identity and entitlement
+handoff remain a separate launch prerequisite.
 
-Not yet wired: Caddy routing / public DNS. This container is reachable
-today only via the local port mapping in `docker-compose.yml`, not
-publicly. That remains an explicit open decision — see
+Not yet wired: Caddy routing / public DNS. The local container is reachable
+through a loopback-only mapping; the Production manifest has no published
+application or database port. Public routing remains an explicit open decision — see
 `PLATFORM_AGENTS.md` Section 1.

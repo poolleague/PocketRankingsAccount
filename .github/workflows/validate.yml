@@ -22,3 +22,12 @@ jobs:
       - run: dotnet test PocketRankingsAccount.slnx -c Release --no-build --no-restore
       - run: dotnet list PocketRankingsAccount.slnx package --vulnerable --include-transitive
       - run: docker compose --env-file .env.example config --quiet
+      - name: Verify Production manifest isolation
+        run: |
+          set -o pipefail
+          docker compose --env-file production.env.example -f docker-compose.production.yml config --format json | jq -e '
+            all(.services[]; ((.ports // []) | length) == 0)
+            and .networks["database-private"].internal == true
+            and .networks["app-ingress"].external == true
+            and (.services["postgres"].networks | keys) == ["database-private"]
+            and .services["pocketrankingsaccount"].read_only == true'

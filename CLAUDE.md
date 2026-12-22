@@ -23,10 +23,10 @@ in the other, same commit.
 
 ## Status
 
-The auth loop is implemented and real, not stubbed: signup, login, cookie
+The auth loop is implemented and real, not stubbed: verified-email signup, login, cookie
 sessions (with per-request database re-validation via `OnValidatePrincipal`,
 matching PoolLeagueWeb's pattern), logout, lockout after repeated failed
-attempts, and identity token issuance (JWT/RS256, published at
+attempts, password recovery, and identity token issuance (JWT/RS256, published at
 `/.well-known/jwks.json`).
 
 Key files: `Services/PasswordService.cs` (near-verbatim from
@@ -34,7 +34,7 @@ PoolLeagueWeb), `Services/AccountSecurityFoundationService.cs` (login/
 signup/session logic + token issuance -- the token issuance half has no
 League precedent; every design choice there is commented as this file's
 own), `Controllers/AccountController.cs` + `Views/Account/*.cshtml`
-(minimal, unstyled, functional -- no UI/UX design has happened yet).
+(functional access views with shared accessible touch/keyboard styling).
 
 **Deliberate divergences from PoolLeagueWeb's SecurityFoundationService,**
 each reasoned through rather than accidental:
@@ -43,13 +43,9 @@ each reasoned through rather than accidental:
   time, appropriate for its shared-terminal context. Account is a general
   identity provider; multi-device login (phone + laptop) is normal and
   expected here, so a person may hold several valid concurrent sessions.
-- **No IP-based abuse rate-limiting** (League's `AbuseCounters` /
-  `RegisterAbuseAttempt`). Real hardening, reasonable to layer in later;
-  the simpler per-credential lockout (`RecordFailedLogin`,
-  `ResetLoginFailures`) is what's implemented now.
-- **No password recovery / one-time tokens.** Needs email-sending
-  capability, which does not exist for Account at all yet -- a
-  prerequisite, not just unbuilt UI.
+- **No single global IP counter.** Signup, verification resend, and recovery
+  use durable fixed windows over keyed, purpose-separated subject and source
+  hashes. Credential login retains its separate per-credential lockout.
 - **Fixed, not-yet-configurable constants**: lockout threshold (5) and
   duration (15 min, matching League's `LoginBlock`), session inactivity
   window (24h). League reads equivalents from a settings table
@@ -68,32 +64,52 @@ on every request -- reconsider if that assumption is wrong), manually
 constructed (no JWT library dependency added -- a few dozen lines built
 directly on `System.Security.Cryptography`, readable start to finish
 rather than a library call). Signing key: a configured PEM if provided,
-otherwise an ephemeral in-memory RSA-2048 key regenerated every restart,
-with a loud startup warning in the latter case. No other product verifies
-a token yet.
+otherwise an ephemeral in-memory RSA-2048 key regenerated every restart
+only in Development. Production-mode startup requires an explicit RSA
+private key. The Player Profile and Tournament player receivers now verify
+the approved purpose/audience/installation-bound proofs locally.
 
-**Two required secrets**, documented in `.env.example` with generation
-commands: `ACCOUNT_SECURITY_FOUNDATION_HASH_KEY` (required -- login/
-signup/sessions throw without it) and `ACCOUNT_TOKEN_SIGNING_PRIVATE_KEY_PEM`
-(optional -- falls back to the ephemeral key above).
+**Production hosting** requires the Account hash and signing keys, an
+product-specific encrypted persistent Data Protection key ring, trusted
+proxy address and exact host allowlist. See `docs/PRODUCTION_HOSTING.md`
+for mounted secret settings and recovery.
+Development uses local fictional configuration and may use temporary keys.
+
+Email delivery is provider-neutral and fail-closed. `disabled` is the default;
+the deterministic `sandbox` transport runs only in Development and refuses all
+destinations except `example.test`; SMTP requires an explicit host and sender.
+Provider purchase, credentials, DNS/sender activation, real delivery, and
+Production deployment remain owner-approval boundaries.
+
+Player Profile connect is also fail-closed and disabled by default. It accepts
+only the fixed `player_profile` product token and configured callback, requires
+verified email plus current entitlement, and posts the signed identity proof in
+an HTTPS form body. Never add a caller-supplied callback or put the proof in a
+URL.
 
 Still not implemented, each its own runtime-code phase requiring proposal
 + owner approval per PLATFORM_AGENTS.md Section 8:
 
 - Caddy routing / public DNS for `account.pocketrankings.com` — touches
   PoolLeagueWeb's own repo; see PLATFORM_AGENTS.md Section 1.
-- Any other product actually verifying an identity token.
-- Entitlement-granting flow (see above).
+- Production Tournament organizer entitlement/administrator handoff.
+- Live privacy dispatch, purchase/provisioning and provider activation.
 - No JSON fallback (unchanged from before) — `ConnectionStrings:PostgresDatabase`
   is required.
 
-Build-verified as of 2026-08-29: `dotnet build src/PocketRankingsAccount/PocketRankingsAccount.csproj -c Release` succeeds clean, 0 warnings/0 errors. (An earlier session's "no .NET SDK available" note is stale -- a later session installed .NET 8 in its environment and confirmed the build.)
+Build-verified in the 0.7.0 hardening candidate: the Release solution tests pass 36/36. Ready
+Tournament installations now supply their own registry-controlled callback,
+and free player registration uses a purpose- and installation-bound proof
+without granting organizer entitlement. A real
+provider, public routing, and deployment have not been activated.
 
 ## Player data privacy
 
 Authenticated permanent player-data opt-out is implemented at `/Account/Privacy`. It requires the current password and explicit irreversible confirmation, retains the Account and entitlements, and atomically creates product targets plus outbox records. A short-lived purpose/audience/installation-bound signer exists, but live delivery and acknowledgements remain unactivated; never present a queued request as completed. The installation lifecycle state machine is provider-neutral and must not claim infrastructure deletion until a separately approved executor verifies every isolated resource and expired backup is gone. Read `docs/PLAYER_DATA_PRIVACY.md` before changing this flow.
 
-The automated test project now covers privacy policy/service behavior and source
-contracts. The broader login, session, and identity-token paths still need dedicated
-automated and PostgreSQL integration coverage plus a real Compose walkthrough before
-Production use.
+The automated test project covers privacy policy/service behavior, email
+normalization, sandbox refusal, hashed token delivery, neutral recovery, email
+configuration, source contracts and encrypted hosting protection. The local
+Production-mode Compose walkthrough proves Account signup, signed handoffs,
+session recreation, database outage and protected restoration. The exact
+remote Sandbox release gate and approved real delivery are still required.

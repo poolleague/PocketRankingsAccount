@@ -1,8 +1,9 @@
 # Current Release Handoff
 
-Branch: `codex/account-verified-email-access`
-Development version: 0.6.0
-Deployment: none; no DNS, Sandbox, Production, tag, or GitHub Release.
+Branch: `codex/production-security-hardening` (stacked on `codex/tournament-player-registration`)
+Development version: 0.7.0
+Deployment: disposable local Production-mode certification only; no public
+DNS, remote Sandbox, Production, tag, or GitHub Release.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
 
@@ -39,9 +40,36 @@ entitlement creation, issued-token evidence, one profile reused across repeat
 handoffs, and distinct keyed one-time receipts/local sessions. Both stacks,
 volumes, and the disposable RSA files were removed.
 
-Before deployment, browser/accessibility, restore, and load/security evidence
-remain required. Container logs also confirmed two known launch blockers:
-Production needs a durable encrypted ASP.NET Data Protection key ring and a
-non-ephemeral identity-signing key. A real email provider, credentials,
-sender/DNS activation, legal/privacy copy approval, public routing, those key
-secrets, and Production deployment have not been approved.
+## 0.7.0 hosting-hardening evidence
+
+- Fail-closed startup now requires stable RSA signing and keyed account
+  security material, a protected mounted encrypted persistent session key
+  directory, exact trusted proxy IP, stable installation ID and hostname
+  allowlist. See `docs/PRODUCTION_HOSTING.md`. No schema changes.
+- Release tests: 36/36 passed. Encrypted key ring survives app recreation,
+  isolates application IDs, rejects plaintext keys and supports previous
+  certificate overlap with an explicit recovery certificate.
+- Final 390×844 local mobile Lighthouse: Account home, signup and login
+  scored 100 in Performance, Accessibility, Best Practices and SEO after
+  fixing viewport, main landmark, tap-target size, favicon and metadata.
+- Validated local application image ID: `sha256:76e8a48d3f113820aa35a793cc8ff9c5e1d4fae5b3829b9404b386d982c2fc6a`.
+- Local Production-mode HTTPS fixture: non-root application, private database
+  network, no app/database host ports, HSTS, spoofed HTTPS header refused
+  from an untrusted peer, unknown host refused. Account signup, authorized
+  session and signed handoffs to Profile and Tournament passed. Email
+  transport was disabled and only a fictional fixture contact was explicitly
+  verified for that handoff test.
+- App recreation preserved Account's JWKS, authenticated cookies and data.
+  Database stop left liveness 200, readiness 503, then restart restored
+  readiness. Mode-0600 backup restored to a separate temporary database
+  with the expected 18 tables and three fictional identities.
+- During the final private TLS 250-event Tournament/Profile load, maximum
+  sampled Account readiness was 65 ms; Profile directory 23 ms and Tournament
+  readiness 10 ms. Every projection applied successfully in 125.8 seconds
+  on the final rebuilt images.
+
+Before public deployment, complete the actual remote Sandbox gate, persistent
+Production secret custody, proxy and DNS, real email provider/sender approval
+and verified delivery, organizer identity and entitlement handoff, privacy
+dispatch/acknowledgements, operational alerting, full security-header/legal
+review, and public promotion approval. Local validation is evidence only.

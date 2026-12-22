@@ -1,9 +1,9 @@
 @model PocketRankingsAccount.Models.EmailContactStatus
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Email access - Pocket Rankings</title></head>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><link rel="stylesheet" href="~/css/access.css" asp-append-version="true" /><title>Email access - Pocket Rankings</title></head>
 <body>
-<main>
+<main class="access-page">
     <h1>Email access</h1>
     @if (ViewBag.Status == "verified") { <p role="status">Your email is verified.</p> }
     else if (ViewBag.Status == "verification-required") { <p role="alert">Verify your email, then start sign-in again from the product.</p> }

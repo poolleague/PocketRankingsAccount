@@ -1,0 +1,74 @@
+# Standalone Production-mode manifest, also used for private Sandbox certification.
+# It never builds from a moving branch or publishes an application/database host port.
+name: ${COMPOSE_PROJECT_NAME:?Set a unique product-installation project name}
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?Set the approved PostgreSQL image reference}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pocketrankingsaccount
+      POSTGRES_USER: pocketrankingsaccount
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - type: bind
+        source: ${DEPLOYMENT_ROOT:?Set a protected product-owned absolute directory}/secrets/postgres/password
+        target: /run/secrets/postgres-password
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pocketrankingsaccount -d pocketrankingsaccount"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [database-private]
+
+  pocketrankingsaccount:
+    image: ${ACCOUNT_IMAGE:?Set the validated application image reference}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      AllowedHosts: ${DEPLOYMENT_ALLOWED_HOSTS:?Set the exact public/Sandbox hostnames}
+      Deployment__InstanceId: ${DEPLOYMENT_INSTANCE_ID:?Set a stable unique installation slug}
+      Deployment__TrustedProxyAddress: ${DEPLOYMENT_TRUSTED_PROXY_ADDRESS:?Set the approved proxy IP on the ingress network}
+      Deployment__DataProtectionKeyRingPath: /var/lib/pocketrankings/keys
+      Deployment__DataProtectionCertificatePath: /run/secrets/pocketrankings/certificates/current.pfx
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ${DEPLOYMENT_ROOT}/secrets/app
+        target: /run/secrets/pocketrankings/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DEPLOYMENT_ROOT}/secrets/certificates
+        target: /run/secrets/pocketrankings/certificates
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DEPLOYMENT_ROOT}/data-protection
+        target: /var/lib/pocketrankings/keys
+        bind:
+          create_host_path: false
+    expose: ["8080"]
+    networks: [database-private, app-ingress]
+
+networks:
+  database-private:
+    internal: true
+  app-ingress:
+    external: true
+    name: ${DEPLOYMENT_INGRESS_NETWORK:?Set the existing dedicated restricted ingress network}
+
+volumes:
+  postgres_data:

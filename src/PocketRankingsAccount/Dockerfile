@@ -22,5 +22,6 @@ COPY --from=build /out ./
 # there's a real reason for a script.
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080
 EXPOSE 8080
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "PocketRankingsAccount.dll"]
