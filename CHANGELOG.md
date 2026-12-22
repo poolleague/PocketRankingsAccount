@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0-development — Unreleased
+
+- Added a default-private ready-installation public Tournament catalog with bounded search/pagination and independently validated HTTPS links.
+- Added Account Owner consent/title controls with an audited change and current owner/entitlement checks.
+- No payment or public activation.
+
 ## 0.9.0 — Unreleased
 
 - Version 0.9.0 implements disabled-by-default installation-level privacy dispatch with leased attempts, a new two-minute bearer per attempt, verified RSA receipt, bounded retries and protected operator replay. Product summary completes only after all known retained installations acknowledge. League remains pending. New player-only handoffs are refused immediately on permanent opt-out.

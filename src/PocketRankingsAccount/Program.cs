@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using PocketRankingsAccount.Models;
 using PocketRankingsAccount.Services;
 
@@ -68,6 +70,13 @@ builder.Services.AddSingleton<IRecentPasswordVerifier>(services => services.GetR
 builder.Services.AddSingleton<PlayerDataPrivacyService>();
 builder.Services.AddSingleton<PrivacyDirectiveSigner>();
 builder.Services.AddSingleton<PrivacyDeliveryOptions>();
+builder.Services.AddSingleton<TournamentCatalogOptions>();
+builder.Services.AddSingleton<TournamentCatalogStore>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode=429;
+    options.AddConcurrencyLimiter("tournament-catalog",limit=>{limit.PermitLimit=32;limit.QueueLimit=0;});
+});
 builder.Services.AddSingleton<PrivacyDeliveryStore>();
 builder.Services.AddHttpClient("PrivacyDelivery",client=>client.Timeout=TimeSpan.FromSeconds(10))
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false });
@@ -111,6 +120,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PrivacyDeliveryOptions>();
+_ = app.Services.GetRequiredService<TournamentCatalogOptions>();
 if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
 // DI singletons are lazy -- nothing constructs AccountRepository (and runs
@@ -177,6 +187,7 @@ app.Use(async (context, next) =>
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

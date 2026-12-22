@@ -34,3 +34,9 @@ body { margin: 0; }
 .access-page :focus-visible { outline: 3px solid #176243; outline-offset: 3px; }
 .access-page small { font-size: .9rem; }
 .access-page p { margin: .5rem 0; }
+
+/* The public listing form keeps each owner-controlled installation's opt-in reachable by keyboard and touch. */
+.catalog-listing { background:#fff; border:1px solid #d7ddd8; border-radius:12px; padding:1rem; margin:1rem 0; }
+.catalog-listing h2 { font-size:1.2rem; overflow-wrap:anywhere; }
+.access-page .listing-checkbox { display:flex; align-items:center; gap:.65rem; min-height:44px; }
+.access-page .listing-checkbox input[type=checkbox] { width:22px; min-height:22px; height:22px; padding:0; flex:none; }

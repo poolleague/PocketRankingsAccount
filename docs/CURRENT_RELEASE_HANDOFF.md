@@ -1,7 +1,7 @@
 # Current Release Handoff
 
-Branch: `codex/privacy-delivery-v1` (stacked on `codex/tournament-owner-access`)
-Development version: 0.9.0
+Branch: `codex/website-tournament-catalog` (stacked on `codex/privacy-delivery-v1`)
+Development version: 0.10.0
 Deployment: disposable local Production-mode certification only; no public
 DNS, remote Sandbox, Production, tag, or GitHub Release.
 
@@ -111,3 +111,19 @@ Verified 2026-12-22 in disposable Production-mode PostgreSQL/TLS fixtures for Ac
 - Final protected restore matched all four database inventories. Account retained 24 fictional requests, 96 installation targets, 82 attempt rows and three destinations. Each consumer retained 24 suppressions/receipts; Profile retained zero profiles; each Tournament retained its original event and zero person links. Final private aggregate: 72 acknowledged, 24 unconfigured pending, 24 League pending; no in-flight or needs-attention targets. No app/database host port or detected sensitive/unhandled diagnostic markers. Disposable stacks, backups, networks and keys removed.
 
 Final validated local account image: `sha256:2fb4d0df4e4f5abe36c99e836ed54f38162e6975c3a5c464e795746b83386608`.
+
+## 0.10.0 Website-backed Tournament catalog
+
+The additive default-private listing fields, bounded live public endpoint and audited authenticated Owner opt-in/unlisting workflow are implemented. The catalog uses ready installation state, verified active owner, current entitlement and canonical HTTPS slug/domain. No Account contact, private origin, internal identifier, payment, or role data is exposed. Account is the authority; Website reads the fixed endpoint and independently validates public URLs. Exact routing, real payment/email, public activation and remote Sandbox remain separately approved.
+
+### Verified local acceptance (2026-12-22)
+
+- Release suite 70/70, no known vulnerable NuGet packages from configured advisory sources; Account and Website Release images built successfully.
+- Started the previously validated 0.9.0 Account image first, created two fictional verified owners and three legacy installations, took a mode-0600 backup, then upgraded to 0.10.0. All three existing rows survived with private default flags and empty catalog names. Restart re-applied the migration safely.
+- Verified actual authenticated Owner listing/unlisting, cross-owner denial, CSRF refusal, non-ready and malformed-origin denial, invalid title refusal, audit evidence, immediate expiry/access-disable visibility removal, and recovery. Public responses exposed only slug, display name and exact origin. Thirty additional fictional listings exercised the 24 + 7 page boundary and invalid query/cursor refusal.
+- The independent Website reached Account over a temporary private TLS gateway. Account app outage produced a 503 directory response with no stale listings while Website home, pricing and checkout stayed available. Public Profile and Tournament links reached their unchanged local candidate applications.
+- Both pre- and post-upgrade protected backups restored successfully. The pre-upgrade restore retained three installations and no catalog column; the post-upgrade restore retained 34 installations, 33 opted-in flags (two invalid/ineligible rows were excluded from public results), both catalog columns and three Owner listing audits.
+- The local integrated 100-request test at concurrency eight completed 100/100, median 17 ms, p95 47 ms, maximum 51 ms. This is fictional local observation, not shared-droplet capacity certification.
+- Account and Website Owner settings and navigation passed desktop 1440x900, mobile portrait 390x844 and landscape 844x390 keyboard, overflow and script checks.
+
+Final local Account image manifest: sha256:00011b495d593689d9530ec2f65181be5db96eb440f740ae363d1c467a21bdf3.
