@@ -67,6 +67,12 @@ builder.Services.AddSingleton<IPlayerDataPrivacyStore>(services => services.GetR
 builder.Services.AddSingleton<IRecentPasswordVerifier>(services => services.GetRequiredService<AccountSecurityFoundationService>());
 builder.Services.AddSingleton<PlayerDataPrivacyService>();
 builder.Services.AddSingleton<PrivacyDirectiveSigner>();
+builder.Services.AddSingleton<PrivacyDeliveryOptions>();
+builder.Services.AddSingleton<PrivacyDeliveryStore>();
+builder.Services.AddHttpClient("PrivacyDelivery",client=>client.Timeout=TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false,UseCookies=false });
+builder.Logging.AddFilter("System.Net.Http.HttpClient.PrivacyDelivery",LogLevel.Warning);
+builder.Services.AddHostedService<PrivacyDeliveryWorker>();
 builder.Services.AddSingleton<CustomerProductLifecycleService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -104,6 +110,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 var app = builder.Build();
+_ = app.Services.GetRequiredService<PrivacyDeliveryOptions>();
 if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
 // DI singletons are lazy -- nothing constructs AccountRepository (and runs

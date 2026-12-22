@@ -238,6 +238,8 @@ public class AccountController : Controller
         var person = _security.GetActivePerson(personId);
         if (person is null) return Challenge();
 
+        if ((product==ProductTypes.PlayerProfile || target.Purpose==IdentityHandoffPurposes.TournamentPlayerRegistration) &&
+            _security.IsPlayerDataOptedOut(personId)) return RedirectToAction(nameof(Privacy));
         var now = DateTime.UtcNow;
         if (target.Purpose == IdentityHandoffPurposes.ProductAccess)
             _security.EnsureBetaEntitlement(personId, product, now);
@@ -260,6 +262,7 @@ public class AccountController : Controller
     // Shows the signed-in person's privacy state without exposing another person's request identifier.
     [Authorize]
     [HttpGet]
+    [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public IActionResult Privacy()
     {
         return TryGetPersonId(out var personId)
@@ -271,6 +274,7 @@ public class AccountController : Controller
     [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
     public IActionResult OptOutPlayerData(PlayerDataOptOutInput input)
     {
         if (!TryGetPersonId(out var personId)) return Challenge();
@@ -280,7 +284,6 @@ public class AccountController : Controller
         ModelState.AddModelError("", result == PlayerDataOptOutResult.ConfirmationRequired
             ? "You must confirm that permanent deletion cannot be reversed."
             : "The current password was not accepted.");
-        ViewBag.Input = input;
         return View("Privacy", _privacyStore.GetPlayerDataPrivacyStatus(personId));
     }
 

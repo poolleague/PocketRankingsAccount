@@ -19,6 +19,7 @@ namespace PocketRankingsAccount.Services;
 public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessStore, IProductInstallationConnectStore
 {
     private readonly string _postgresConnectionString;
+    private readonly string? _profilePrivacyInstallationKey;
 
     public AccountRepository(IConfiguration configuration)
     {
@@ -30,6 +31,8 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         }
 
         _postgresConnectionString = connectionString;
+        var profileKey = configuration["PrivacyDelivery:ProfileInstallationKey"];
+        _profilePrivacyInstallationKey = PrivacyDeliveryOptions.ValidInstallation(profileKey) ? profileKey : null;
         EnsurePostgresStore();
     }
 
@@ -377,6 +380,7 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 ADD CONSTRAINT fk_player_data_preferences_request
                 FOREIGN KEY (current_request_id) REFERENCES data.player_data_requests(request_id) ON DELETE RESTRICT;";
         command.ExecuteNonQuery();
+        PrivacyDeliveryStore.EnsureSchema(connection);
     }
 
     // Resolves only ready, enabled installations; URL validation remains at the Account security boundary.
@@ -1041,6 +1045,16 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         };
     }
 
+    // Prevents new player-only handoffs as soon as opt-out commits, even while delivery is pending.
+    public bool HasPlayerDataOptOut(Guid personId)
+    {
+        using var connection = new NpgsqlConnection(_postgresConnectionString);
+        connection.Open();
+        using var command = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM data.player_data_preferences WHERE person_id=@person AND is_opted_out)",connection);
+        command.Parameters.AddWithValue("person",personId);
+        return command.ExecuteScalar() is true;
+    }
+
     // Returns only privacy workflow state; Account never reads or stores player statistics here.
     public PlayerDataPrivacyStatus GetPlayerDataPrivacyStatus(Guid personId)
     {
@@ -1065,10 +1079,15 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         if (requestId is { } id)
         {
             using var targetCommand = connection.CreateCommand();
-            targetCommand.CommandText = "SELECT product_type,status,completed_at FROM data.player_data_request_targets WHERE request_id=@request_id ORDER BY product_type;";
+            targetCommand.CommandText = """
+                SELECT p.product_type,p.status,p.completed_at,
+                    (SELECT count(*)::int FROM data.privacy_delivery_targets t WHERE t.request_id=p.request_id AND t.product_type=p.product_type),
+                    (SELECT count(*)::int FROM data.privacy_delivery_targets t WHERE t.request_id=p.request_id AND t.product_type=p.product_type AND t.delivery_status='completed')
+                FROM data.player_data_request_targets p WHERE p.request_id=@request_id ORDER BY p.product_type;
+                """;
             Add(targetCommand, "@request_id", id);
             using var targetReader = targetCommand.ExecuteReader();
-            while (targetReader.Read()) targets.Add(new(targetReader.GetString(0), targetReader.GetString(1), targetReader.IsDBNull(2) ? null : ReadDateTime(targetReader, "completed_at")));
+            while (targetReader.Read()) targets.Add(new(targetReader.GetString(0), targetReader.GetString(1), targetReader.IsDBNull(2) ? null : ReadDateTime(targetReader, "completed_at"),targetReader.GetInt32(3),targetReader.GetInt32(4)));
         }
         return new(optedOut, requestId, status, requestedAt, targets);
     }
@@ -1080,6 +1099,12 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         connection.Open();
         SetSchemaSearchPath(connection);
         using var transaction = connection.BeginTransaction();
+        // A person row exists even before the first preference; locking it prevents simultaneous first requests.
+        using (var personLock = NewCommand(connection,transaction,"SELECT id FROM idn.people WHERE person_id=@person_id FOR UPDATE;"))
+        {
+            Add(personLock,"@person_id",personId);
+            if (personLock.ExecuteScalar() is null) throw new InvalidOperationException("Account identity is unavailable.");
+        }
         using (var existing = NewCommand(connection, transaction, "SELECT current_request_id FROM data.player_data_preferences WHERE person_id=@person_id AND is_opted_out FOR UPDATE;"))
         {
             Add(existing, "@person_id", personId);
@@ -1100,6 +1125,19 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 VALUES(@message_id,@request_id,@product,'person.player_data_erasure_requested.v1',CAST(@payload AS jsonb));");
             Add(outbox,"@message_id",Guid.NewGuid()); Add(outbox,"@request_id",requestId); Add(outbox,"@product",product);
             Add(outbox,"@payload",System.Text.Json.JsonSerializer.Serialize(new { requestId, personId, requestedAt = now, irreversible = true })); outbox.ExecuteNonQuery();
+        }
+        // Snapshot known retained installations atomically; the worker also discovers future or previously unconfigured destinations.
+        using (var scopes = NewCommand(connection,transaction,"""
+            INSERT INTO data.privacy_delivery_targets(request_id,product_type,installation_key)
+            SELECT @request,product_type,installation_key FROM data.product_installations
+            WHERE product_type='tournament' AND lifecycle_status<>'deleted'
+            UNION ALL SELECT @request,'player_profile',@profile WHERE @profile IS NOT NULL
+            ON CONFLICT DO NOTHING
+            """))
+        {
+            scopes.Parameters.AddWithValue("request",requestId);
+            scopes.Parameters.Add("profile",NpgsqlTypes.NpgsqlDbType.Text).Value=(object?)_profilePrivacyInstallationKey??DBNull.Value;
+            scopes.ExecuteNonQuery();
         }
         using (var preference = NewCommand(connection, transaction, @"
             INSERT INTO data.player_data_preferences(person_id,is_opted_out,updated_at,current_request_id)

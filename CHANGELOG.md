@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 — Unreleased
+
+- Version 0.9.0 implements disabled-by-default installation-level privacy dispatch with leased attempts, a new two-minute bearer per attempt, verified RSA receipt, bounded retries and protected operator replay. Product summary completes only after all known retained installations acknowledge. League remains pending. New player-only handoffs are refused immediately on permanent opt-out.
+- Database additions: data.privacy_delivery_destinations (exact product/installation route, public receipt pin, enable/validity/revocation); data.privacy_delivery_targets (request/installation composite PK, pending/in_flight/completed/needs_attention, lease/fencing, attempt count, next due, receipt key/completion); data.privacy_delivery_attempts (durable attempt ID, scope FK, timing and bounded outcome/HTTP metadata). Due, lease and attempt-scope indexes, guard_privacy_delivery_attempt trigger and restricted requeue_privacy_delivery(text,text,text) function. Legacy per-product targets/outbox remain authoritative summary. Additive startup migration; preserve evidence on rollback. Never reverse a completed erasure.
+
 ## 0.8.0-development — Unreleased
 
 - Added a verified Tournament Owner handoff with a separate registry-controlled callback and an installation-scoped public-key registry.

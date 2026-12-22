@@ -48,3 +48,5 @@ Sandbox browser/security/accessibility/load gate, privacy dispatch and
 acknowledgement handling, and real email/provider activation before launch.
 
 Version 0.8.0 adds 12 cases (48 total) for exact organizer callback, canonical installation, signed field binding, tampering, wrong key, private-key rejection and time-window refusal. Local acceptance includes purpose/installation/owner mismatch, browser-state replay, current entitlement, cancellation, key/generation revocation, private route exclusion, outage and protected backup/restore. Use only fictional data and temporary keys.
+
+Version 0.9.0: Added seven cases for signed acknowledgement purpose/scope, wrong identity/key/attempt, expiry/tamper, and exact HTTPS host/path. Final integration inventory includes three product destinations, concurrent replay, invalid receipt, outage/retry and retained League pending; recovery and load are documented in the handoff. Release suite: 55 cases.
