@@ -381,6 +381,7 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 FOREIGN KEY (current_request_id) REFERENCES data.player_data_requests(request_id) ON DELETE RESTRICT;";
         command.ExecuteNonQuery();
         PrivacyDeliveryStore.EnsureSchema(connection);
+        TournamentCatalogStore.EnsureSchema(connection);
     }
 
     // Resolves only ready, enabled installations; URL validation remains at the Account security boundary.

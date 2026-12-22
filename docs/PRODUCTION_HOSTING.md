@@ -1,6 +1,6 @@
 # Account Production-mode hosting
 
-Version 0.9.0 development candidate. Run private Sandbox certification
+Version 0.10.0 development candidate. Run private Sandbox certification
 before any Production launch. This manifest is an operational contract; it
 does not authorize DNS, live secrets, provider activation or Production changes.
 
@@ -157,3 +157,7 @@ Disabled by default. Enable via `OrganizerAccess__Enabled` only after the approv
 ## 0.9.0 privacy delivery
 
 Set PrivacyDelivery__Enabled=true only after private gateway approval; PrivacyDelivery__ProfileInstallationKey, PrivacyDelivery__AllowedPrivateHosts (semicolon-delimited exact private HTTPS hosts), PrivacyDelivery__StatusHost (distinct from Account public host, included in AllowedHosts). Register each exact /internal/privacy/player-data-erasure destination and public receipt RSA key ID/PEM with validity window. Tournament targets derive from all retained installation rows and the shared Profile from its stable configured key. No public ingress for /internal/*, no automatic destination discovery or redirects. Private /internal/privacy/status returns aggregate counts and 503 on attention or missing configuration; alert on that response and bounded worker warnings. Configure consumers and replay suppression before making a restored stack accessible.
+
+## 0.10.0 Tournament catalog
+
+Disabled by default. `TournamentCatalog__Enabled`, `TournamentCatalog__PublicDomain` (approved Tournament DNS suffix), `TournamentCatalog__PublicPort` (443 in Production) control publication. The public GET /public/tournament-catalog supports bounded search and keyset pagination and exposes consented display name, slug and exact canonical HTTPS origin only. Caller cannot supply a callback or link origin. The owner changes title/visibility at /Account/Tournaments after authentication; listing requires current verified identity, entitled and ready installation, with exact canonical route. Disabled, unlisted or canceled installations are excluded immediately on live reads. Website calls the owned fixed endpoint over the approved app-only HTTPS gateway with no Account database credentials. New installations default unlisted.

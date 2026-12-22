@@ -1,0 +1,36 @@
+@model TournamentOwnerListingPage
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><link rel="icon" href="/favicon.svg" /><link rel="stylesheet" href="/css/access.css" /><title>My Tournaments · Pocket Rankings Account</title><meta name="description" content="Manage the public catalog listing for your own Tournament installations." /></head>
+<body><main class="access-page">
+<p><a href="/">← Account home</a></p>
+<h1>My Tournaments</h1>
+<p>Choose which of your ready Tournament installations appear in the Pocket Rankings public directory. The listing shares only the display name and public Tournament link.</p>
+@if(TempData["CatalogMessage"] is string message){<p role="status">@message</p>}
+@if(!Model.Enabled){<p>Public Tournament listings are currently unavailable.</p>}
+else if(Model.Entries.Count==0){<p>You have no Tournament installations to manage.</p>}
+else {
+    @foreach(var item in Model.Entries){
+        <section aria-labelledby="room-@item.Slug" class="catalog-listing">
+            <h2 id="room-@item.Slug">@item.Slug</h2>
+            <form method="post" action="/Account/Tournaments/Listing">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="InstallationKey" value="@item.Slug" />
+                <label for="name-@item.Slug">Public display name</label>
+                <input id="name-@item.Slug" name="DisplayName" value="@item.DisplayName" maxlength="100" autocomplete="off" />
+                <label for="listed-@item.Slug" class="listing-checkbox">
+                    @if(item.CanList){
+                        <input id="listed-@item.Slug" type="checkbox" name="Listed" value="true" checked="@item.Listed" />
+                    } else {
+                        <input id="listed-@item.Slug" type="checkbox" name="Listed" value="true" disabled />
+                    }
+                    List in the public Tournament directory
+                </label>
+                @if(!item.CanList){<p>Listing unavailable until your installation is ready and your verified Account access is current. Saving removes its public listing.</p>}
+                <button type="submit">Save listing</button>
+            </form>
+        </section>
+    }
+}
+@if(Model.NextCursor is not null){<p><a href="@Url.Action("MyTournaments",new{after=Model.NextCursor})">Next installations</a></p>}
+</main></body></html>

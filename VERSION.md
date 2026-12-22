@@ -1,5 +1,5 @@
 # Account version
 
-Current development version: **0.9.0**
+Current development version: **0.10.0**
 
-This is a privacy-delivery candidate, without public deployment.
+This is a Website and Tournament catalog candidate, without public deployment.

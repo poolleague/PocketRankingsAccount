@@ -17,3 +17,5 @@
 - Organizer access: `Controllers/OrganizerAccessController.cs`, `Services/OrganizerAccessContract.cs`, `AccountSecurityFoundationService.IssueOrganizerIdentityToken`, and `AccountRepository.FindOrganizerConnectTarget` / `FindOrganizerDecisionKeyAsync`.
 
 - Privacy delivery: `Services/PrivacyDeliveryStore.cs`, `PrivacyDeliveryWorker.cs`, `PrivacyDeliverySecurity.cs`, `Controllers/PrivacyDeliveryStatusController.cs`, `Services/PrivacyDirectiveSigner.cs`.
+
+- Tournament discovery and owner opt-in: `Controllers/TournamentCatalogController.cs`, `Services/TournamentCatalogStore.cs`, `TournamentCatalogOptions.cs`, `Models/TournamentCatalogModels.cs` and `Views/TournamentCatalog/`.
