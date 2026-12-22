@@ -15,3 +15,5 @@
   configuration; see `docs/PRODUCTION_HOSTING.md`.
 
 - Organizer access: `Controllers/OrganizerAccessController.cs`, `Services/OrganizerAccessContract.cs`, `AccountSecurityFoundationService.IssueOrganizerIdentityToken`, and `AccountRepository.FindOrganizerConnectTarget` / `FindOrganizerDecisionKeyAsync`.
+
+- Privacy delivery: `Services/PrivacyDeliveryStore.cs`, `PrivacyDeliveryWorker.cs`, `PrivacyDeliverySecurity.cs`, `Controllers/PrivacyDeliveryStatusController.cs`, `Services/PrivacyDirectiveSigner.cs`.

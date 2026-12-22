@@ -202,6 +202,9 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
     // library call -- appropriate for a from-scratch security-critical
     // piece with no existing pattern to defer to.
 
+    // Privacy opt-out blocks the player-only connections while leaving organizer and Account access intact.
+    public bool IsPlayerDataOptedOut(Guid personId) => _repository.HasPlayerDataOptOut(personId);
+
     public string IssueIdentityToken(Person person, string issuedToProductType, DateTime now) =>
         IssueIdentityToken(person, issuedToProductType, IdentityHandoffPurposes.ProductAccess, null, now);
 
@@ -210,6 +213,9 @@ public sealed class AccountSecurityFoundationService : IRecentPasswordVerifier
     {
         if (issuedToProductType is not (ProductTypes.League or ProductTypes.Tournament or ProductTypes.PlayerProfile or ProductTypes.Web))
             throw new ArgumentOutOfRangeException(nameof(issuedToProductType));
+        if ((issuedToProductType==ProductTypes.PlayerProfile || purpose==IdentityHandoffPurposes.TournamentPlayerRegistration)
+            && IsPlayerDataOptedOut(person.PersonId))
+            throw new InvalidOperationException("Player data access is unavailable after irreversible opt-out.");
         if (_repository.GetEmailStatus(person.PersonId)?.IsVerified != true)
             throw new InvalidOperationException("A verified primary email is required before Account can issue a cross-product identity handoff.");
         if (purpose == IdentityHandoffPurposes.ProductAccess && !_repository.HasCurrentEntitlement(person.PersonId, issuedToProductType, now))

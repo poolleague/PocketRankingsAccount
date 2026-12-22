@@ -21,9 +21,12 @@ public sealed class PrivacyDirectiveSigner : IDisposable
     }
 
     // Creates a fresh single-attempt token so delivery retries never reuse bearer material.
-    public string Sign(Guid requestId, Guid personId, string targetProduct, string installationKey, DateTimeOffset now)
+    public string Sign(Guid requestId, Guid personId, string targetProduct, string installationKey, DateTimeOffset now) =>
+        Sign(requestId,personId,targetProduct,installationKey,now,Guid.NewGuid());
+
+    public string Sign(Guid requestId,Guid personId,string targetProduct,string installationKey,DateTimeOffset now,Guid attemptId)
     {
-        if (string.IsNullOrWhiteSpace(targetProduct) || string.IsNullOrWhiteSpace(installationKey))
+        if (requestId==Guid.Empty || personId==Guid.Empty || attemptId==Guid.Empty || string.IsNullOrWhiteSpace(targetProduct) || string.IsNullOrWhiteSpace(installationKey))
             throw new ArgumentException("A target product and installation are required.");
         var header = JsonSerializer.Serialize(new { alg = "RS256", typ = "JWT", kid = "account-privacy-1" });
         var payload = JsonSerializer.Serialize(new
@@ -36,10 +39,11 @@ public sealed class PrivacyDirectiveSigner : IDisposable
             installation_key = installationKey,
             iat = now.ToUnixTimeSeconds(),
             exp = now.Add(Lifetime).ToUnixTimeSeconds(),
-            jti = Guid.NewGuid()
+            jti = attemptId
         });
         var unsigned = $"{Encode(Encoding.UTF8.GetBytes(header))}.{Encode(Encoding.UTF8.GetBytes(payload))}";
-        var signature = signingKey.SignData(Encoding.UTF8.GetBytes(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        byte[] signature;
+        lock(signingKey) signature=signingKey.SignData(Encoding.UTF8.GetBytes(unsigned),HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
         return $"{unsigned}.{Encode(signature)}";
     }
 

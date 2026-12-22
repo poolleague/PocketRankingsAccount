@@ -93,7 +93,7 @@ Still not implemented, each its own runtime-code phase requiring proposal
 - Caddy routing / public DNS for `account.pocketrankings.com` — touches
   PoolLeagueWeb's own repo; see PLATFORM_AGENTS.md Section 1.
 - Activate and certify the implemented Tournament Owner access against an approved private gateway and installation registry. Delegated invitations remain separate.
-- Live privacy dispatch, purchase/provisioning and provider activation.
+- Activate the implemented private privacy delivery and monitoring under an approved deployment; purchase/provisioning and provider activation remain separate.
 - No JSON fallback (unchanged from before) — `ConnectionStrings:PostgresDatabase`
   is required.
 
@@ -105,7 +105,7 @@ provider, public routing, and deployment have not been activated.
 
 ## Player data privacy
 
-Authenticated permanent player-data opt-out is implemented at `/Account/Privacy`. It requires the current password and explicit irreversible confirmation, retains the Account and entitlements, and atomically creates product targets plus outbox records. A short-lived purpose/audience/installation-bound signer exists, but live delivery and acknowledgements remain unactivated; never present a queued request as completed. The installation lifecycle state machine is provider-neutral and must not claim infrastructure deletion until a separately approved executor verifies every isolated resource and expired backup is gone. Read `docs/PLAYER_DATA_PRIVACY.md` before changing this flow.
+Authenticated permanent player-data opt-out is implemented at `/Account/Privacy`. It requires the current password and explicit irreversible confirmation, retains the Account and entitlements, and atomically creates product targets plus outbox records. A short-lived purpose/audience/installation-bound signer, durable delivery ledger and signed acknowledgements are implemented and disabled until exact private activation is approved. Never present a queued request as completed. The installation lifecycle state machine is provider-neutral and must not claim infrastructure deletion until a separately approved executor verifies every isolated resource and expired backup is gone. Read `docs/PLAYER_DATA_PRIVACY.md` before changing this flow.
 
 The automated test project covers privacy policy/service behavior, email
 normalization, sandbox refusal, hashed token delivery, neutral recovery, email

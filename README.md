@@ -35,7 +35,7 @@ unconfigured and unapproved.
 
 ## Status
 
-Authenticated people can open `/Account/Privacy` from the Account home page to request irreversible player-data erasure. The Account and purchases remain active; durable, idempotent product targets are queued for League, Tournament, and Player Profile. A two-minute RS256, purpose/audience/installation-bound directive signer now defines the machine contract, but outbound network delivery remains disabled until exact non-League destinations are approved. Requests therefore remain visibly processing. See `docs/PLAYER_DATA_PRIVACY.md`.
+Authenticated people can open `/Account/Privacy` from the Account home page to request irreversible player-data erasure. The Account and purchases remain active; durable, idempotent product targets are queued for League, Tournament, and Player Profile. A two-minute RS256, purpose/audience/installation-bound directive is dispatched by the disabled-by-default worker to registered private Tournament and Player Profile installations. A verified signed acknowledgement updates durable progress. League remains independently pending. See `docs/PLAYER_DATA_PRIVACY.md`.
 
 The Account database also defines the provider-neutral League/Tournament installation registry and append-only lifecycle history. The tested state machine separates purchase, entitlement, queued provisioning, infrastructure, migration, validation, readiness, immediate cancellation lockout, 61-day retention, legal hold, and evidenced deletion. It does not call a cloud provider or delete infrastructure yet.
 
@@ -80,3 +80,5 @@ Not yet wired: Caddy routing / public DNS. The local container is reachable
 through a loopback-only mapping; the Production manifest has no published
 application or database port. Public routing remains an explicit open decision — see
 `PLATFORM_AGENTS.md` Section 1.
+
+Version 0.9.0 implements disabled-by-default installation-level privacy dispatch with leased attempts, a new two-minute bearer per attempt, verified RSA receipt, bounded retries and protected operator replay. Product summary completes only after all known retained installations acknowledge. League remains pending. New player-only handoffs are refused immediately on permanent opt-out.

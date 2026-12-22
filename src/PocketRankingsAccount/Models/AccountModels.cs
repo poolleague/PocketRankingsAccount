@@ -168,7 +168,7 @@ public sealed record PlayerDataPrivacyStatus(
     IReadOnlyList<PlayerDataPrivacyTargetStatus> Targets);
 
 // Exposes per-product completion so a partial destructive request is never shown as complete.
-public sealed record PlayerDataPrivacyTargetStatus(string ProductType, string Status, DateTime? CompletedAt);
+public sealed record PlayerDataPrivacyTargetStatus(string ProductType, string Status, DateTime? CompletedAt, int KnownInstallations=0, int AcknowledgedInstallations=0);
 
 // Captures the irreversible confirmation and password without persisting either value.
 public sealed class PlayerDataOptOutInput
