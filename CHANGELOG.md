@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-development — Unreleased
+
+- Added a verified Tournament Owner handoff with a separate registry-controlled callback and an installation-scoped public-key registry.
+- Added a private signed decision that checks current ready installation, ownership, verified contact, entitlement, credential generation and exact organizer-proof issuance.
+- Additive schema; no automatic entitlement grant, real email, payment, DNS or public deployment.
+
 ## 0.7.0-development — Unreleased
 
 - Added fail-closed Production-mode startup with explicit persistent Account

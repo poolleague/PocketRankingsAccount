@@ -127,6 +127,9 @@ public class IssuedIdentityToken
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public string IssuedToProductType { get; set; } = "";
+    public string Purpose { get; set; } = IdentityHandoffPurposes.ProductAccess;
+    public string? InstallationKey { get; set; }
+    public long? AccountGeneration { get; set; }
 }
 
 // Durable append-only audit event. Matches the shape of PoolLeagueWeb's

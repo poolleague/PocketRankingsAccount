@@ -1,5 +1,5 @@
 # Account version
 
-Current development version: **0.7.0**
+Current development version: **0.8.0**
 
-This is a Production-hardening candidate, without public deployment.
+This is a Tournament Owner-access candidate, without public deployment.

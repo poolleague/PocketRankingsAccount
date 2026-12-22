@@ -35,3 +35,7 @@ database must replay completed privacy directives before accepting normal
 projection traffic. Provider deletion is forward-recovery only and cannot be
 represented as complete until separately implemented verification proves the
 stack, database, storage, and expired backups are gone.
+
+## 0.8.0 Organizer access
+
+`data.product_installations.organizer_callback_url` is empty by default and binds the exact fixed HTTPS organizer callback to the installation's public origin. `data.organizer_access_keys` stores installation FK/key UUID composite PK, public RSA PEM, validity start/end and optional revocation. `idn.issued_identity_tokens` adds purpose, nullable installation_key and account_generation. Legacy rows default to product_access, which cannot authorize organizer access. The private decision joins the exact nonrevoked organizer issuance, verified primary contact, active person, credential generation, ready owned installation, valid installation key and current Tournament entitlement. Startup adds these contracts idempotently. App rollback preserves issuance/registry/revocation evidence; restore a protected verified backup only when forward recovery cannot succeed.

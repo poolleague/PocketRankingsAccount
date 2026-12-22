@@ -5,6 +5,7 @@ public static class IdentityHandoffPurposes
 {
     public const string ProductAccess = "product_access";
     public const string TournamentPlayerRegistration = "tournament_player_registration";
+    public const string TournamentOrganizerAccess = "tournament_organizer_access";
 }
 
 // Provides only the owner-approved destination needed to finish one installation-bound handoff.

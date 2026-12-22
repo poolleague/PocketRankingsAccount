@@ -13,3 +13,5 @@
 - `Services/AccountReadinessCheck.cs` — database-backed readiness.
 - `docker-compose.production.yml` — standalone private deployment
   configuration; see `docs/PRODUCTION_HOSTING.md`.
+
+- Organizer access: `Controllers/OrganizerAccessController.cs`, `Services/OrganizerAccessContract.cs`, `AccountSecurityFoundationService.IssueOrganizerIdentityToken`, and `AccountRepository.FindOrganizerConnectTarget` / `FindOrganizerDecisionKeyAsync`.

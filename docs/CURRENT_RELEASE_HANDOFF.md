@@ -1,7 +1,7 @@
 # Current Release Handoff
 
-Branch: `codex/production-security-hardening` (stacked on `codex/tournament-player-registration`)
-Development version: 0.7.0
+Branch: `codex/tournament-owner-access` (stacked on `codex/production-security-hardening`)
+Development version: 0.8.0
 Deployment: disposable local Production-mode certification only; no public
 DNS, remote Sandbox, Production, tag, or GitHub Release.
 
@@ -70,6 +70,23 @@ volumes, and the disposable RSA files were removed.
 
 Before public deployment, complete the actual remote Sandbox gate, persistent
 Production secret custody, proxy and DNS, real email provider/sender approval
-and verified delivery, organizer identity and entitlement handoff, privacy
+and verified delivery, approved private Organizer activation, privacy
 dispatch/acknowledgements, operational alerting, full security-header/legal
 review, and public promotion approval. Local validation is evidence only.
+
+## 0.8.0 Tournament Owner access
+
+Verified Account identity and installation ownership, current entitlement, ready state and configured key are required for a browser-bound five-minute organizer proof. The private signed decision checks the exact proof's purpose/installation, current credential generation and key validity. The registry/issued-proof changes are additive and disabled until the private route and exact key are provisioned. Public deployment, provider activation and delegated access remain separate.
+
+Verified 2026-12-22 in a disposable local Production-mode HTTPS fixture:
+
+- Account Release tests 48/48 and Tournament 100/100, no known vulnerable packages from the configured NuGet sources.
+- Valid Owner sign-in, wrong browser/owner denial, concurrent callback replay (exactly one accepted), anonymous access and missing CSRF refusal, conflicting first Owner, local logout and expiry.
+- The private endpoint is unavailable from public ingress. Current entitlement, cancellation, key revocation and Account credential-generation changes deny immediately; Account outage blocks organizer actions while public pages remain available. Recreated apps retained valid local sessions and schema.
+- Actual Owner creates a private event and competition, opens registration, free player registers independently, and player cannot read or mutate organizer operations. Local role revocation refuses subsequent handoff.
+- Browser workflows at 1440x900, 390x844 and 844x390 had no document overflow or page-script error; mobile checkbox menu is keyboard-operable, and actual browser player registration works.
+- Mobile Lighthouse on Organizer sign-in and authenticated dashboard scored 100 in Performance, Accessibility, Best Practices, SEO and Agentic Browsing. Authenticated back/forward cache was unavailable on the protected no-store screen. The public report was valid and complete despite a Windows Chrome launcher temporary-folder cleanup error.
+- Fifty authenticated live access checks after recreation: median 12.6 ms, maximum 38.5 ms, all successful. This is a bounded local observation, not remote capacity certification.
+- Protected custom-format mode-0600 backup restoration matched the source inventory. No public app/database ports; only the disposable loopback TLS proxy was published. No sensitive/unhandled diagnostic markers detected. All fixture resources and temporary keys removed. Remote Sandbox, production keys, public routing, real email and Stripe remain unactivated.
+
+Account 0.8.0 final local image: `sha256:3bf9d29f9de2998e812b18843f882004b2e275797d77d3f4892376db68ef66ec`. Backup restored two fictional people, one installation, one organizer key and 14 organizer-purpose issuances.
