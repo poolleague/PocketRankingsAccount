@@ -19,6 +19,8 @@ public sealed class DatabasePrivilegeContractTests
         Assert.True(start>=0);
         var runtime=compose[start..];
         Assert.Contains("condition: service_completed_successfully",runtime);
+        Assert.Contains("pg_isready -h 127.0.0.1",compose);
+        Assert.Contains("pg_isready -q -h",File.ReadAllText(Path.Combine(Root(),"deployment","postgres","bootstrap.sh")));
         Assert.DoesNotContain("secrets/migration",runtime);
         Assert.DoesNotContain("secrets/postgres",runtime);
         Assert.Contains("database-private, app-ingress",runtime);

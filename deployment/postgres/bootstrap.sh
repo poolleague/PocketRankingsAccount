@@ -2,6 +2,13 @@
 set -eu
 # Credentials are read from protected mounts and are never command arguments or stdout.
 export PGPASSWORD="$(cat /run/secrets/postgres/password)"
+# A socket-only initialization server can pass pg_isready before the private TCP service exists.
+attempt=0
+until pg_isready -q -h "$PGHOST" -U "$PGUSER" -d "$PGDATABASE"; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 20 ]; then printf '%s\n' 'Product database TCP readiness timed out.' >&2; exit 1; fi
+  sleep 1
+done
 psql -X -q -v ON_ERROR_STOP=1 -f /opt/database/roles.sql
 for role in pocketrankings_migrator pocketrankings_runtime; do
   case "$role" in

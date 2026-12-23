@@ -18,7 +18,7 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pocketrankingsaccount -d pocketrankingsaccount"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pocketrankingsaccount -d pocketrankingsaccount"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -38,7 +38,7 @@ services:
       PGDATABASE: pocketrankingsaccount
       PGCONNECT_TIMEOUT: "5"
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp", "/var/lib/postgresql/data"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
