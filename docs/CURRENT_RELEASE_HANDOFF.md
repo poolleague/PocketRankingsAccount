@@ -2,8 +2,7 @@
 
 Branch: `codex/postgres-least-privilege` (stacked on the preceding product candidate)
 Development version: 0.11.0
-Deployment: disposable local Production-mode certification only; no public
-DNS, remote Sandbox, Production, tag, or GitHub Release.
+Deployment: completed disposable local and private remote Sandbox certification. Public DNS, Production, tag and GitHub Release remain pending.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
 
@@ -144,3 +143,13 @@ The new pr_deployment.schema_contract table is migration-owned and runtime-reada
 - Existing PostgreSQL maintenance databases are default-deny for runtime. Any later separately restored database in the same isolated cluster must revoke runtime/public CONNECT before the normal service starts. Recovery stacks remain private and applicable durable privacy directives must be replayed before reopening.
 
 Final candidate local image manifest sha256:4c0908cb186c9e6da12676953c676a9482d244953be1da090afd43c2661c74e6.
+
+### Private remote Sandbox certification (2026-12-22/23)
+
+The four-product private Sandbox used this exact runtime candidate (aec6023) and the independent Website candidate, separate product PostgreSQL volumes, dedicated internal app ingress, exact temporary TLS and a separate loopback-only proxy. All role preparation/migration one-shot exits were zero after correcting the TCP readiness race. Fresh protected application/database credentials were separated. Account signup/catalog, first Organizer handoff, event/competition/table/lifecycle changes, Profile identity handoff, mobile player registration, signed privacy erasure and both receiver receipts passed. Public internal-path requests returned 404. Runtime identities were denied schema/role/marker/truncate operations and alternate maintenance/recovery database access.
+
+Remote preflight had 2,448 MiB available with a 2,288 MiB admission threshold; minimum sampled headroom during the private rehearsal was 2,023 MiB. The four app limits were 160 MiB, the three database limits 128 MiB and the proxy 80 MiB (1,104 MiB total steady-state limit). The 60-request remote loopback directory load at concurrency six completed all responses (291 ms median, 1,397 ms p95, 1,596 ms max). A separate tunneled browser-client load completed 60/60 (327 ms median, 545 ms p95, 1,279 ms maximum). These are separate fictional workloads under intentionally constrained CPU quotas. The initial cold catalog request and first Organizer connection failed closed and worked after warm-up; validate both routes and capacity under the final public resource envelope before accepting real users.
+
+Three actual mode-0600 post-migration remote backups restored with matching representative inventories and read-only release marker. Runtime could not connect to the recovery DBs. Account DB outage produced failed Account readiness and an explicit unavailable directory while the independent Website home/pricing, Tournament and Profile readiness remained available; restart recovered the catalog. Actual browser layout and keyboard checks covered 1440x900, 390x844 and 844x390. Representative mobile Lighthouse on Website directory, Account login, Profile directory and Tournament public home scored 100 in Performance, Accessibility, Best Practices and SEO. A Website label-in-name defect was corrected and re-audited.
+
+All temporary local and remote volumes, containers, networks, credential/dump directories, private proxy and temporary remote image references were removed. After cleanup the shared host had 2,433 MiB available, the seven existing League containers were up, and the private path and listener were absent. This is evidence for the private certification only; public DNS, shared ingress, persistent Production keys, real email, live payments and public promotion require separate approval.
