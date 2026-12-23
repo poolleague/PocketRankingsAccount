@@ -19,3 +19,5 @@
 - Privacy delivery: `Services/PrivacyDeliveryStore.cs`, `PrivacyDeliveryWorker.cs`, `PrivacyDeliverySecurity.cs`, `Controllers/PrivacyDeliveryStatusController.cs`, `Services/PrivacyDirectiveSigner.cs`.
 
 - Tournament discovery and owner opt-in: `Controllers/TournamentCatalogController.cs`, `Services/TournamentCatalogStore.cs`, `TournamentCatalogOptions.cs`, `Models/TournamentCatalogModels.cs` and `Views/TournamentCatalog/`.
+
+Production database separation: Services/DatabaseRoleSecurity.cs verifies the migration and runtime identities, applies exact grants and publishes the migration-owned schema contract. deployment/postgres/roles.sql and bootstrap.sh run only in the protected one-shot role provisioner; the normal app verifies the contract without startup DDL.

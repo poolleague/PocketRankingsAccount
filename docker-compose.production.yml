@@ -18,18 +18,71 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pocketrankingsaccount -d pocketrankingsaccount"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pocketrankingsaccount -d pocketrankingsaccount"]
       interval: 5s
       timeout: 3s
       retries: 12
     networks: [database-private]
 
+  # Bootstrap uses the existing product-local database administrator only for role/ownership provisioning.
+  database-roles:
+    image: ${POSTGRES_IMAGE:?Set the approved PostgreSQL image reference}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/opt/database/bootstrap.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: pocketrankingsaccount
+      PGDATABASE: pocketrankingsaccount
+      PGCONNECT_TIMEOUT: "5"
+    read_only: true
+    tmpfs: ["/tmp", "/var/lib/postgresql/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ./deployment/postgres
+        target: /opt/database
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DEPLOYMENT_ROOT}/secrets/postgres
+        target: /run/secrets/postgres
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [database-private]
+
+  database-migrate:
+    image: ${ACCOUNT_IMAGE:?Set the validated application image reference}
+    command: ["--migrate-database"]
+    restart: "no"
+    depends_on:
+      database-roles:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ${DEPLOYMENT_ROOT}/secrets/migration
+        target: /run/secrets/pocketrankings/migration
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [database-private]
+
+
   pocketrankingsaccount:
     image: ${ACCOUNT_IMAGE:?Set the validated application image reference}
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      database-migrate:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080

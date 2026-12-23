@@ -7,7 +7,7 @@ namespace PocketRankingsAccount.Services;
 // PostgreSQL persistence for Account's identity/entitlement models, matching
 // the shape and conventions of PoolLeagueWeb/Services/LeagueRepository.cs:
 // schema-per-domain, idempotent CREATE SCHEMA/TABLE IF NOT EXISTS DDL run at
-// startup, parameterized queries via shared Read*/Add helpers, and a
+// migration time (or Development startup), parameterized queries via shared Read*/Add helpers, and a
 // whole-state Get()/Save() cycle.
 //
 // Deliberately different from LeagueRepository in one way: there is no JSON
@@ -21,7 +21,7 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
     private readonly string _postgresConnectionString;
     private readonly string? _profilePrivacyInstallationKey;
 
-    public AccountRepository(IConfiguration configuration)
+    public AccountRepository(IConfiguration configuration, bool initializeDevelopmentSchema)
     {
         var connectionString = configuration.GetConnectionString("PostgresDatabase");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -33,7 +33,15 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         _postgresConnectionString = connectionString;
         var profileKey = configuration["PrivacyDelivery:ProfileInstallationKey"];
         _profilePrivacyInstallationKey = PrivacyDeliveryOptions.ValidInstallation(profileKey) ? profileKey : null;
-        EnsurePostgresStore();
+        if (initializeDevelopmentSchema) EnsurePostgresStore();
+    }
+
+    // Use the original schema source from the isolated migration command without constructing runtime services.
+    internal static Task ApplyMigrationAsync(string connectionString)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> { ["ConnectionStrings:PostgresDatabase"] = connectionString }).Build();
+        _ = new AccountRepository(config, initializeDevelopmentSchema: true);
+        return Task.CompletedTask;
     }
 
     // Schema-per-domain, matching PLATFORM_AGENTS.md Section 6 (coding
