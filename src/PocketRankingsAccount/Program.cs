@@ -10,6 +10,11 @@ using System.Threading.RateLimiting;
 using PocketRankingsAccount.Models;
 using PocketRankingsAccount.Services;
 
+if (args is ["--migrate-database"])
+{
+    await DatabaseRoleSecurity.MigrateAsync(AccountRepository.ApplyMigrationAsync);
+    return;
+}
 var builder = WebApplication.CreateBuilder(args);
 ProductionHostingSecurity.AddSecretFiles(builder.Configuration);
 using var hostingSecurity = ProductionHostingSecurity.Configure(builder, "pocketrankings-account");
@@ -45,7 +50,7 @@ builder.Services.AddAntiforgery(options =>
 // AccountRepository opens its own NpgsqlConnection per method call rather
 // than holding one open connection for the app's lifetime, so a singleton
 // is safe here -- there's no per-request state to isolate.
-builder.Services.AddSingleton<AccountRepository>();
+builder.Services.AddSingleton<AccountRepository>(services => new AccountRepository(builder.Configuration, builder.Environment.IsDevelopment()));
 builder.Services.AddSingleton<IProductInstallationConnectStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<IAccountEmailAccessStore>(services => services.GetRequiredService<AccountRepository>());
 builder.Services.AddSingleton<AccountEmailDeliveryOptions>();
@@ -123,12 +128,10 @@ _ = app.Services.GetRequiredService<PrivacyDeliveryOptions>();
 _ = app.Services.GetRequiredService<TournamentCatalogOptions>();
 if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
-// DI singletons are lazy -- nothing constructs AccountRepository (and runs
-// its startup schema creation) until something requests one. No controller
-// depends on it yet, so without this line the schema would silently never
-// get created. Resolving it here once, eagerly, matches PoolLeagueWeb's
-// documented "startup creates the schema-owned tables automatically"
-// behavior (see POSTGRES_SCHEMA_LAYOUT.md) instead of only promising it.
+// Production validates the independently migrated schema and restricted role before serving requests.
+// Development still initializes its disposable schema when the repository is first constructed.
+if (!app.Environment.IsDevelopment())
+    await DatabaseRoleSecurity.VerifyRuntimeAsync(builder.Configuration.GetConnectionString("PostgresDatabase")!);
 app.Services.GetRequiredService<AccountRepository>();
 var security = app.Services.GetRequiredService<AccountSecurityFoundationService>();
 var emailOptions = app.Services.GetRequiredService<AccountEmailDeliveryOptions>();

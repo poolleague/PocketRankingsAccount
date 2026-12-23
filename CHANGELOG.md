@@ -62,3 +62,7 @@
 - Added authenticated, password-confirmed permanent player-data opt-out.
 - Added durable privacy request, per-product target, preference, outbox, and redacted audit evidence.
 - Added automated privacy policy tests and current documentation.
+
+## 0.11.0
+
+- Separate one-shot database bootstrap/ownership and schema migration from the normal application runtime. Add migration-owned release marker, deny privileged runtime connections and enforce explicit grants.

@@ -84,3 +84,5 @@ application or database port. Public routing remains an explicit open decision â
 Version 0.9.0 implements disabled-by-default installation-level privacy dispatch with leased attempts, a new two-minute bearer per attempt, verified RSA receipt, bounded retries and protected operator replay. Product summary completes only after all known retained installations acknowledge. League remains pending. New player-only handoffs are refused immediately on permanent opt-out.
 
 Version 0.10.0 adds an opt-in Tournament directory, available through a disabled-by-default read endpoint and an audited Account Owner listing page. Existing installations remain private by default. Public catalog access is independent of organizer authorization and contains only the display name and canonical Tournament link. Website is a separate application.
+
+Database hosting: the one-shot migration service reuses existing idempotent schema contracts and stamps its exact release marker. The normal application validates the restricted runtime identity and marker before startup. See docs/PRODUCTION_HOSTING.md.
