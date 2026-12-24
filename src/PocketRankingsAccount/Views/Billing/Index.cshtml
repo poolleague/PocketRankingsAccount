@@ -1,0 +1,47 @@
+@model PocketRankingsAccount.Models.BillingDashboard
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><meta name="description" content="Secure Pocket Rankings Account subscription management." /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><title>Tournament billing · Pocket Rankings</title><link rel="stylesheet" href="/css/billing.css" /></head>
+<body><main>
+<a href="/">← Account home</a>
+<h1>Tournament subscriptions</h1>
+@if(TempData["BillingMessage"] is string message){<p class="notice" role="status">@message</p>}
+@if(!Model.Enabled){<p>Subscription billing is being prepared. You can still use your Account and existing product access.</p>}
+else{
+    <p class="notice">Test billing is enabled. No real money or public Tournament installation is created.</p>
+    @if(ViewData["Verified"] is true){
+    <section class="panel" aria-labelledby="start"><h2 id="start">Start a Tournament subscription</h2><p>Introductory organizer offer <strong>$5.99 per month</strong>. A valid coupon applies to the first invoice.</p>
+    <form method="post" action="/Account/Billing/Checkout">@Html.AntiForgeryToken()
+        <label for="installation-name">Choose your Tournament name</label><input id="installation-name" name="InstallationName" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,38}[A-Za-z0-9]" placeholder="my-pool-room" autocomplete="off" />
+        <p class="hint">Your reserved address is your chosen name followed by .@Model.Domain. Letters, numbers and hyphens are accepted.</p>
+        <label for="coupon">Coupon code (optional)</label><input id="coupon" name="Coupon" maxlength="32" autocomplete="off" />
+        <button type="submit">Continue to test checkout</button>
+    </form></section>
+    }else{<p><a href="/Account/Email">Verify your email to start checkout</a></p>}
+    <section aria-labelledby="subscriptions"><h2 id="subscriptions">My subscriptions</h2>
+    @if(Model.Orders.Count==0){<p>You have no Tournament subscriptions yet.</p>}
+    @foreach(var order in Model.Orders){
+        <article class="panel"><h3>@order.Slug</h3>
+        <p><strong>@(order.Status switch {"pending"=>"Checkout pending","active"=>"Payment recorded","past_due"=>"Payment required","cancelled"=>"Cancelled","refunded"=>"Refunded","attention"=>"Needs support attention","expired"=>"Checkout expired",_=>"Unavailable"})</strong>
+        @if(order.PaidUntil.HasValue){<span> · Paid through @order.PaidUntil.Value.ToString("yyyy-MM-dd") UTC</span>}</p>
+        @if(order.ProvisioningStatus=="dry_run_complete"){<p>Installation plan verified. Actual infrastructure activation is pending.</p>}
+        else if(order.ProvisioningStatus=="queued"){<p>Your installation plan is queued.</p>}
+        @if(order.Status=="past_due"){<p>Please update payment or contact support.</p>}
+        @if(order.Status=="pending"){<p>To resume, enter the same Tournament name and coupon in checkout.</p>}
+        @if(order.Status is "active" or "past_due"){
+        <form action="/Account/Billing/Manage" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@order.Id" /><button class="secondary" type="submit">Manage payment</button></form>
+        <details><summary>Cancel subscription</summary><p>Cancellation stops recurring billing and suspends access immediately. The installation enters the 61-day retention period.</p>
+        <form method="post" action="/Account/Billing/Cancel">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@order.Id" />
+          <label for="cancel-pass-@order.Id">Current password</label><input id="cancel-pass-@order.Id" name="CurrentPassword" type="password" autocomplete="current-password" required />
+          <label class="check"><input type="checkbox" name="Confirm" value="true" required /> I confirm cancellation</label>
+          <button class="danger" type="submit">Confirm cancellation</button></form></details>}
+        </article>
+    }</section>
+    <section aria-labelledby="history"><h2 id="history">Billing history</h2>
+    @if(Model.Invoices.Count==0){<p>No confirmed payments yet.</p>}
+    @foreach(var invoice in Model.Invoices){var order=Model.Orders.FirstOrDefault(o=>o.Id==invoice.OrderId);
+       <article class="panel history"><strong>@(order?.Slug??"Tournament")</strong><span>@invoice.PaidAt.ToString("yyyy-MM-dd") UTC</span><span>@((invoice.Amount/100m).ToString("$0.00")) · @invoice.Status.Replace('_',' ')</span>
+        @if(invoice.Refunded>0){<span>Refunded @((invoice.Refunded/100m).ToString("$0.00"))</span>}</article>}
+    </section>
+    @if(ViewData["Admin"] is true){<a href="/Account/Billing/Admin">Billing administration</a>}
+}
+</main></body></html>

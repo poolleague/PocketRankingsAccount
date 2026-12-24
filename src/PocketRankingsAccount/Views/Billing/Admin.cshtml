@@ -1,0 +1,32 @@
+@model PocketRankingsAccount.Models.BillingAdminPage
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><meta name="description" content="Secure Pocket Rankings Account subscription management." /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><title>Billing administration · Pocket Rankings</title><link rel="stylesheet" href="/css/billing.css" /></head>
+<body><main><a href="/Account/Billing">← Subscriptions</a><h1>Billing administration</h1>
+@if(TempData["BillingMessage"] is string message){<p class="notice" role="status">@message</p>}
+<section class="panel"><h2>Create introductory coupon</h2><p>The code applies to the first invoice. Share the code you enter with eligible customers.</p>
+<form method="post" action="/Account/Billing/Admin/Coupon">@Html.AntiForgeryToken()
+<label for="code">Coupon code</label><input id="code" name="Code" required minlength="5" maxlength="32" autocomplete="off" />
+<label for="percent">Percent off</label><input id="percent" name="Percent" type="number" min="1" max="100" value="20" required />
+<label for="maximum">Maximum reservations</label><input id="maximum" name="Maximum" type="number" min="1" max="10000" value="10" required />
+<label for="days">Valid for days</label><input id="days" name="ValidDays" type="number" min="1" max="365" value="30" required />
+<label for="coupon-password">Current password</label><input id="coupon-password" name="CurrentPassword" type="password" required autocomplete="current-password" />
+<button type="submit">Create coupon</button></form></section>
+<section><h2>Coupons</h2>
+@foreach(var coupon in Model.Coupons){<article class="panel"><h3>@coupon.Hint · @coupon.Percent% off</h3><p>@coupon.Used of @coupon.Maximum reserved · Expires @coupon.ExpiresAt.ToString("yyyy-MM-dd") UTC · @(coupon.Enabled?"Enabled":"Disabled")</p>
+@if(coupon.Enabled){<details><summary>Disable coupon</summary><form method="post" action="/Account/Billing/Admin/DisableCoupon">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@coupon.Id" />
+<label for="disable-@coupon.Id">Current password</label><input id="disable-@coupon.Id" name="CurrentPassword" type="password" required autocomplete="current-password" /><label class="check"><input name="Confirm" type="checkbox" value="true" required /> Confirm disable</label><button type="submit">Disable future redemption</button></form></details>}
+</article>}</section>
+<section><h2>Subscriptions and operational status</h2>
+@foreach(var order in Model.Orders){<article class="panel"><h3>@order.Slug</h3><p>@order.Status.Replace('_',' ') · @(order.ProvisioningStatus?.Replace('_',' ')??"Awaiting payment")</p>
+@if(!string.IsNullOrEmpty(order.DecisionCode)){<p class="hint">Status detail @order.DecisionCode.Replace('_',' ')</p>}
+@if(order.Status=="refunded"&&order.DecisionCode!="refund_cancel_confirmed"){
+<form method="post" action="/Account/Billing/Admin/RetryCancellation">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@order.Id" /><label for="retry-@order.Id">Current password</label><input id="retry-@order.Id" name="CurrentPassword" type="password" required autocomplete="current-password" /><label class="check"><input name="Confirm" type="checkbox" value="true" required /> Confirm recurring cancellation</label><button type="submit">Retry provider cancellation</button></form>}
+</article>}</section>
+<section><h2>Refund payments</h2><p>A confirmed full invoice refund suspends the installation and cancels recurring billing.</p>
+@foreach(var invoice in Model.Invoices){var order=Model.Orders.FirstOrDefault(o=>o.Id==invoice.OrderId);
+<article class="panel"><h3>@(order?.Slug??"Tournament") · @((invoice.Amount/100m).ToString("$0.00"))</h3><p>@invoice.PaidAt.ToString("yyyy-MM-dd") UTC · @invoice.Status.Replace('_',' ')</p>
+@if(invoice.Amount>invoice.Refunded){<details><summary>Full refund</summary><form method="post" action="/Account/Billing/Admin/Refund">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@invoice.Id" />
+<label for="refund-@invoice.Id">Current password</label><input id="refund-@invoice.Id" name="CurrentPassword" type="password" required autocomplete="current-password" />
+<label class="check"><input type="checkbox" name="Confirm" value="true" required /> Refund the recorded amount and cancel recurring billing</label><button class="danger" type="submit">Confirm full refund</button></form></details>}
+</article>}</section>
+</main></body></html>

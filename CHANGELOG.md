@@ -66,3 +66,7 @@
 ## 0.11.0
 
 - Separate one-shot database bootstrap/ownership and schema migration from the normal application runtime. Add migration-owned release marker, deny privileged runtime connections and enforce explicit grants.
+
+## 0.12.0
+
+- Add isolated test-only recurring Tournament billing, verified provider events, coupon management, audited full refunds, per-installation paid periods and durable dry-run provisioning. Preserve migration/runtime role separation through guarded registry functions.

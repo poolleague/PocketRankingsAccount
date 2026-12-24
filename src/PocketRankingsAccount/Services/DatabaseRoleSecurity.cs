@@ -7,7 +7,7 @@ internal static class DatabaseRoleSecurity
 {
     internal const string RuntimeRole = "pocketrankings_runtime";
     internal const string MigrationRole = "pocketrankings_migrator";
-    internal const string Version = "0.11.0";
+    internal const string Version = "0.12.0";
     private const string Product = "PocketRankingsAccount";
 
     // Only the one-shot migration command mounts this file. Runtime never receives a schema-owner connection.
@@ -29,8 +29,8 @@ internal static class DatabaseRoleSecurity
             CREATE TABLE IF NOT EXISTS pr_deployment.schema_contract (
                 product text PRIMARY KEY, version text NOT NULL, migrated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
-            REVOKE ALL ON SCHEMA idn,secu,comm,data,pr_deployment FROM PUBLIC,pocketrankings_runtime;
-            REVOKE ALL ON ALL TABLES IN SCHEMA idn,secu,comm,data,pr_deployment FROM PUBLIC,pocketrankings_runtime;
+            REVOKE ALL ON SCHEMA idn,secu,comm,data,billing,pr_deployment FROM PUBLIC,pocketrankings_runtime;
+            REVOKE ALL ON ALL TABLES IN SCHEMA idn,secu,comm,data,billing,pr_deployment FROM PUBLIC,pocketrankings_runtime;
             -- Column-level grants are independent of table-level ACLs; remove both before granting this release's exact set.
             DO $$
             DECLARE item record;
@@ -38,21 +38,24 @@ internal static class DatabaseRoleSecurity
               FOR item IN SELECT n.nspname,c.relname,string_agg(quote_ident(a.attname),',' ORDER BY a.attnum) AS columns
                           FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                           JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                          WHERE n.nspname IN ('idn','secu','comm','data','pr_deployment') AND c.relkind IN ('r','p','v','m','f')
+                          WHERE n.nspname IN ('idn','secu','comm','data','billing','pr_deployment') AND c.relkind IN ('r','p','v','m','f')
                           GROUP BY n.nspname,c.relname
               LOOP
                 EXECUTE format('REVOKE ALL PRIVILEGES (%s) ON TABLE %I.%I FROM PUBLIC,pocketrankings_runtime',item.columns,item.nspname,item.relname);
               END LOOP;
             END $$;
-            REVOKE ALL ON ALL SEQUENCES IN SCHEMA idn,secu,comm,data FROM PUBLIC,pocketrankings_runtime;
-            REVOKE ALL ON ALL FUNCTIONS IN SCHEMA idn,secu,comm,data FROM PUBLIC,pocketrankings_runtime;
-            GRANT USAGE ON SCHEMA idn,secu,comm,data,pr_deployment TO pocketrankings_runtime;
-            GRANT SELECT ON ALL TABLES IN SCHEMA idn,secu,comm,data TO pocketrankings_runtime;
-            GRANT USAGE ON ALL SEQUENCES IN SCHEMA idn,secu,comm,data TO pocketrankings_runtime;
+            REVOKE ALL ON ALL SEQUENCES IN SCHEMA idn,secu,comm,data,billing FROM PUBLIC,pocketrankings_runtime;
+            REVOKE ALL ON ALL FUNCTIONS IN SCHEMA idn,secu,comm,data,billing FROM PUBLIC,pocketrankings_runtime;
+            GRANT USAGE ON SCHEMA idn,secu,comm,data,billing,pr_deployment TO pocketrankings_runtime;
+            GRANT SELECT ON ALL TABLES IN SCHEMA idn,secu,comm,data,billing TO pocketrankings_runtime;
+            GRANT USAGE ON ALL SEQUENCES IN SCHEMA idn,secu,comm,data,billing TO pocketrankings_runtime;
             GRANT INSERT, UPDATE ON idn.people,idn.entitlements,idn.issued_identity_tokens,secu.person_credentials,secu.person_sessions,secu.person_email_contacts,secu.one_time_tokens,secu.abuse_windows,comm.outbound_messages,data.player_data_preferences,data.player_data_requests,data.player_data_request_targets,data.privacy_outbox,data.privacy_delivery_targets,data.privacy_delivery_attempts TO pocketrankings_runtime;
             GRANT INSERT ON data.audit_log,comm.delivery_attempts TO pocketrankings_runtime;
             GRANT DELETE ON secu.abuse_windows TO pocketrankings_runtime;
             GRANT UPDATE(catalog_listed,catalog_display_name,updated_at) ON data.product_installations TO pocketrankings_runtime;
+            GRANT INSERT ON billing.events TO pocketrankings_runtime;
+            GRANT EXECUTE ON FUNCTION billing.create_installation(uuid),billing.transition_installation(uuid,text,text,text,timestamptz) TO pocketrankings_runtime;
+            GRANT INSERT,UPDATE ON billing.orders,billing.coupons,billing.invoices,billing.refunds,billing.provisioning_jobs TO pocketrankings_runtime;
             GRANT SELECT ON pr_deployment.schema_contract TO pocketrankings_runtime;
             INSERT INTO pr_deployment.schema_contract(product,version) VALUES (@product,@version)
             ON CONFLICT(product) DO UPDATE SET version=EXCLUDED.version,migrated_at=CURRENT_TIMESTAMP;

@@ -51,3 +51,21 @@ Additive `data.product_installations.catalog_listed` (false by default) and `cat
 ## 0.11.0 database security contract
 
 New schema pr_deployment and table pr_deployment.schema_contract (product text primary key, version text required, migrated_at timestamptz required default CURRENT_TIMESTAMP). Introduced in 0.11.0; migration role owns schema/table; application runtime receives USAGE and SELECT only. Product schemas idn, secu, comm, data and their existing relations, sequences and routines transfer to pocketrankings_migrator; existing IDs/data and prior documented constraints remain. pocketrankings_runtime receives explicit per-table and column writes described by DatabaseRoleSecurity.cs, schema usage and sequence usage, with no ownership, elevated role attributes, DDL, truncate, or operator-only function access. Bootstrap and deployment roles are scoped to the private PostgreSQL installation. No cross-product database access.
+
+## 0.12.0 Billing schema
+
+The migration introduces the Account-owned billing schema. All UUIDs are application-local identifiers except the existing people and installation foreign keys.
+
+| Object | Fields and invariants |
+|---|---|
+| billing.coupons | id, unique keyed code_hash, masked hint, first-invoice percent_off (1–100), maximum reservations, expires_at, enabled, created_by and created_at. |
+| billing.orders | id, owner_person_id, canonical slug, provider (fixture/stripe_test), bounded state, nullable coupon_id and percent_off, creation/update/last-event and paid-period timestamps, unique keyed subscription/checkout hashes and authenticated encrypted references (subscription_cipher, customer_cipher, checkout_cipher), resume_state and operational decision_code. Partial unique reserved slug index excludes expired checkout. Owner and due indexes support bounded reads and expiry. |
+| billing.invoices | local id/order FK, unique keyed provider_invoice_hash, encrypted payment reference, amount/refunded minor units restricted to the introductory price, paid_at, period_end, refund state. Indexed by order/time. |
+| billing.events | keyed unique event_hash, order FK, normalized kind, occurred_at and handled_at. Insert-only runtime grant and no raw webhook body. |
+| billing.refunds | stable request UUID, unique invoice FK, administrator FK, amount, pending/completed/attention status and timestamps. |
+| billing.provisioning_jobs | order FK/PK, queued/dry_run_complete/cancelled/attention status, attempt counter, non-secret plan JSON and update time. Partial queue index. |
+| billing.managed_installations | immutable order FK/PK and unique registry installation FK. Runtime read-only. |
+| billing.create_installation(uuid) | migration-owned security-definer routine with fixed pg_catalog search path, exact paid order binding, registry insert and initial append-only history. |
+| billing.transition_installation(uuid,text,text,text,timestamptz) | migration-owned security-definer guarded transitions, exact immutable mapping, retention/hold conditions and append-only history. Runtime can execute these two routines only. |
+
+The existing idn.entitlements and data.product_installations/history contracts are reused. The runtime role retains catalog-column-only UPDATE on installations, cannot directly change lifecycle fields, cannot insert mapping/history or alter schema, and receives explicit billing table DML/sequence grants. Additive migration preserves all predecessor data; release marker changes to 0.12.0. Keep protected pre-upgrade recovery evidence. A forward correction must preserve payment and refund evidence. Restoring an old database after real payments would require verified provider reconciliation before any reopening.
