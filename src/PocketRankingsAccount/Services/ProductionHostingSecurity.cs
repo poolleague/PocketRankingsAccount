@@ -40,7 +40,7 @@ public sealed class ProductionHostingSecurity : IDisposable
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            options.KnownNetworks.Clear();
+            options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
             options.KnownProxies.Add(proxy);
             options.ForwardLimit = 1;
@@ -207,7 +207,7 @@ public sealed class ProductionHostingSecurity : IDisposable
             if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || string.IsNullOrWhiteSpace(password))
                 throw new CryptographicException();
 
-            certificate = new X509Certificate2(path, password, X509KeyStorageFlags.EphemeralKeySet);
+            certificate = X509CertificateLoader.LoadPkcs12FromFile(path, password, X509KeyStorageFlags.EphemeralKeySet);
             using var privateKey = certificate.GetRSAPrivateKey();
             if (privateKey is null || privateKey.KeySize < 2048 ||
                 (requireCurrent && (certificate.NotBefore.ToUniversalTime() > DateTime.UtcNow || certificate.NotAfter.ToUniversalTime() <= DateTime.UtcNow)))

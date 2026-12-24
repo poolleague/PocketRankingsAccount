@@ -1,6 +1,6 @@
 # Account Production-mode hosting
 
-Version 0.10.0 development candidate. Run private Sandbox certification
+Version 0.12.1 development candidate. Run private Sandbox certification
 before any Production launch. This manifest is an operational contract; it
 does not authorize DNS, live secrets, provider activation or Production changes.
 
@@ -175,3 +175,7 @@ Billing__Mode defaults to disabled. Test mode accepts fixture or stripe_test onl
 Stripe test activation additionally requires Billing__StripeTestKey (sk_test_ or rk_test_ only), Billing__StripeTestPriceId (configured 599-cent USD monthly recurring Price) and Billing__StripeWebhookSecret. The adapter pins the provider API version 2024-10-28.acacia. A matching approved test webhook endpoint uses /billing/webhook and events checkout.session.completed/expired, invoice.paid/payment_failed, customer.subscription.updated/deleted, charge.refunded and charge.dispute.created. No live credentials are accepted by this candidate. Review provider settings and verify actual provider responses before a separate activation. Reference key retention/rotation requires protected recovery; loss fails closed.
 
 The dry-run queue stores immutable installation scope and expected host/project, without executing container, cloud, DNS or secret operations. Promotion of the billing image and provisioning executor remains owner-gated. A paid period alone cannot make an installation ready. Verify backup, guards, current payment, exact route/registry, independent database and full release approval before exposing it.
+
+## .NET 10 LTS upgrade
+
+Use the official .NET 10 SDK and ASP.NET Core Linux images (Ubuntu-based defaults). The separately pinned product image retains non-root hosting and the existing session key ring/certificate contract. Version-lock the release image and keep the supported .NET 10 servicing patch current. The upgrade adds no service or paid dependency. Preserve existing keys and protected recovery evidence before changing application images. On an upgrade, stop the normal app and run the exact 0.12.1 migration entrypoint with the existing migration credential before recreating the app. For an approved rollback of this runtime-only change, quiesce the app, retain a protected backup and rerun the previous 0.12.0 image's migration entrypoint before opening the previous app. The marker changes; the schema does not.

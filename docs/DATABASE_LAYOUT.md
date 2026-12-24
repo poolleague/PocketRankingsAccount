@@ -69,3 +69,5 @@ The migration introduces the Account-owned billing schema. All UUIDs are applica
 | billing.transition_installation(uuid,text,text,text,timestamptz) | migration-owned security-definer guarded transitions, exact immutable mapping, retention/hold conditions and append-only history. Runtime can execute these two routines only. |
 
 The existing idn.entitlements and data.product_installations/history contracts are reused. The runtime role retains catalog-column-only UPDATE on installations, cannot directly change lifecycle fields, cannot insert mapping/history or alter schema, and receives explicit billing table DML/sequence grants. Additive migration preserves all predecessor data; release marker changes to 0.12.0. Keep protected pre-upgrade recovery evidence. A forward correction must preserve payment and refund evidence. Restoring an old database after real payments would require verified provider reconciliation before any reopening.
+
+Version 0.12.1 preserves the existing schema and grants. The one-shot migration advances only the release marker in `pr_deployment.schema_contract`; the runtime remains read-only for this contract.

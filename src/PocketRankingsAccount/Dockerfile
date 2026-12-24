@@ -3,7 +3,7 @@
 # has no content to run yet; add a test stage here once real tests exist,
 # matching League's SB-gate pattern.
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY src/PocketRankingsAccount/PocketRankingsAccount.csproj ./PocketRankingsAccount/
@@ -12,7 +12,7 @@ RUN dotnet restore ./PocketRankingsAccount/PocketRankingsAccount.csproj
 COPY src/PocketRankingsAccount/ ./PocketRankingsAccount/
 RUN dotnet publish ./PocketRankingsAccount/PocketRankingsAccount.csproj -c Release -o /out /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 COPY --from=build /out ./

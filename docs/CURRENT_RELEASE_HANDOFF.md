@@ -1,8 +1,8 @@
 # Current Release Handoff
 
-Branch: `codex/automated-billing-provisioning` (stacked on the least-privilege candidate)
-Development version: 0.12.0
-Deployment: billing development candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
+Branch: `codex/dotnet10-upgrade` (stacked on the billing candidate)
+Development version: 0.12.1
+Deployment: .NET 10 development candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
 
@@ -171,3 +171,14 @@ The Stripe adapter pins 2024-10-28.acacia, verifies the exact configured test Pr
 - Account database outage returned readiness 503 and Website catalog 503 while Website pricing and checkout remained available. Database restart recovered readiness, catalog and authenticated billing. Final local Account image ID: `sha256:78da94a83680f1122ec4ccd31e4db4996a600ab1a3075418e9363d8d4f36eb2a`.
 
 The approved phase supports full invoice refunds, provider-hosted subscription management and a durable validated provisioning plan. Actual Stripe test-account acceptance, actual isolated provisioning execution, remote certification of these changed products, operational monitoring, live email/payment activation, DNS and Production promotion remain pending.
+
+## 0.12.1 .NET 10 LTS runtime upgrade
+
+- Release tests 90/90 passed on SDK 10.0.405. NuGet audit found no known vulnerable packages from configured sources. Both Compose manifests and the exact official Linux image build were validated. Final ASP.NET Core and .NET runtimes: 10.0.16; non-root UID 1654.
+- Replaced obsolete proxy-network and password-protected PKCS#12 loading APIs. The isolated public proxy accepted valid TLS requests; an untrusted peer supplying spoofed HTTPS forwarding received a 307 redirect. Public internal-path requests were refused, and authenticated mutation with missing CSRF was rejected.
+- Applied the existing migration entrypoint to advance the migration-owned release marker from 0.12.0 to 0.12.1. No data model or grant changes. Protected mode-0600 pre/post dumps restored to separate runtime-denied databases with matching representative record inventories. The predecessor image and marker rollback then forward migration passed in the fictional fixture.
+- Verified Account signup and test purchase remained present. An existing authenticated Account cookie reached billing after migration.
+- All four products passed 1440x900, 390x844 and 844x390 browser workflow checks. The bounded fictional Website catalog read test completed 60/60 at concurrency six (12.7 ms median, 28.1 ms p95, 29.6 ms maximum). Account database outage returned readiness/catalog 503 while independent Website pricing, Profile and Tournament remained available; restarting the database restored catalog access.
+- Final local image ID: `sha256:843cc2028bfc6275fc4efd4d168a35750eeeec8a8fd7cdc63dfc130fb9ab6284`. This upgrade has local Production-mode acceptance only. Actual remote certification and public promotion require approval of the changed candidate.
+
+A new .NET 10 account-authenticated fictional test checkout and cancellation passed. Account login mobile Lighthouse scored 100 in all four standard categories. See the Platform readiness roadmap for the consolidated current audit evidence.

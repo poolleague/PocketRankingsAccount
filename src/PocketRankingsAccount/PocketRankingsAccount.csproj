@@ -2,11 +2,11 @@
   <PropertyGroup>
     <!-- Matches PoolLeagueWeb's SDK now that Program.cs and the MVC
          hosting pipeline exist. -->
-    <TargetFramework>net8.0</TargetFramework>
-    <Version>0.12.0</Version>
-    <AssemblyVersion>0.12.0.0</AssemblyVersion>
-    <FileVersion>0.12.0.0</FileVersion>
-    <InformationalVersion>v0.12.0-automated-billing-provisioning</InformationalVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.12.1</Version>
+    <AssemblyVersion>0.12.1.0</AssemblyVersion>
+    <FileVersion>0.12.1.0</FileVersion>
+    <InformationalVersion>v0.12.1-dotnet10-upgrade</InformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
