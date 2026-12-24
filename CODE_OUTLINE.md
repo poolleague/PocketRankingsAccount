@@ -21,3 +21,5 @@
 - Tournament discovery and owner opt-in: `Controllers/TournamentCatalogController.cs`, `Services/TournamentCatalogStore.cs`, `TournamentCatalogOptions.cs`, `Models/TournamentCatalogModels.cs` and `Views/TournamentCatalog/`.
 
 Production database separation: Services/DatabaseRoleSecurity.cs verifies the migration and runtime identities, applies exact grants and publishes the migration-owned schema contract. deployment/postgres/roles.sql and bootstrap.sh run only in the protected one-shot role provisioner; the normal app verifies the contract without startup DDL.
+
+Billing implementation: Models/BillingModels.cs, Services/BillingSecurity.cs (test-only options and reference protection), BillingPaymentProvider.cs (fixture and Stripe), BillingSchema.cs (migration and guarded registry), BillingStore.cs / BillingFulfillment.cs / BillingAdministration.cs (transactions and queue), Controllers/BillingController.cs and Views/Billing/*.cshtml. Website links to Account billing while the payment and entitlement records remain individually scoped to Account.

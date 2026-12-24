@@ -10,8 +10,11 @@ public sealed class TournamentCatalogStore(IConfiguration configuration,Tourname
     private const string EligibleOwner = """
         p.is_active AND EXISTS(SELECT 1 FROM secu.person_email_contacts email
             WHERE email.person_record_id=p.id AND email.is_primary AND email.verified_at IS NOT NULL)
-        AND EXISTS(SELECT 1 FROM idn.entitlements ent WHERE ent.person_id=p.person_id AND ent.product_type='tournament'
+        AND (EXISTS(SELECT 1 FROM idn.entitlements ent WHERE ent.person_id=p.person_id AND ent.product_type='tournament'
             AND ent.granted_at<=CURRENT_TIMESTAMP AND (ent.expires_at IS NULL OR ent.expires_at>CURRENT_TIMESTAMP))
+          OR EXISTS(SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id
+            WHERE bm.installation_id=i.installation_id AND b.owner_person_id=p.person_id AND b.status='active' AND b.paid_until>CURRENT_TIMESTAMP))
+        AND NOT EXISTS (SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id WHERE bm.installation_id=i.installation_id AND (b.status<>'active' OR b.paid_until IS NULL OR b.paid_until<=CURRENT_TIMESTAMP))
         """;
 
     // Additive, default-private fields preserve existing installation and operational state.

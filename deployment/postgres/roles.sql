@@ -29,7 +29,7 @@ DO $$
 DECLARE item record; object_kind text;
 BEGIN
   FOR item IN SELECT n.nspname,pg_get_userbyid(n.nspowner) AS owner FROM pg_namespace n
-                WHERE n.nspname IN ('idn','secu','comm','data','pr_deployment')
+                WHERE n.nspname IN ('idn','secu','comm','data','billing','pr_deployment')
   LOOP
     IF item.owner NOT IN ('pocketrankingsaccount','pocketrankings_migrator') THEN
       RAISE EXCEPTION 'Unexpected schema owner in product database';
@@ -38,7 +38,7 @@ BEGIN
   END LOOP;
   FOR item IN SELECT n.nspname,c.relname,c.relkind,pg_get_userbyid(c.relowner) AS owner
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname IN ('idn','secu','comm','data','pr_deployment') AND c.relkind IN ('r','p','v','m','f')
+       WHERE n.nspname IN ('idn','secu','comm','data','billing','pr_deployment') AND c.relkind IN ('r','p','v','m','f')
   LOOP
     IF item.owner NOT IN ('pocketrankingsaccount','pocketrankings_migrator') THEN
       RAISE EXCEPTION 'Unexpected relation owner in product database';
@@ -49,7 +49,7 @@ BEGIN
   END LOOP;
   FOR item IN SELECT n.nspname,c.relname,pg_get_userbyid(c.relowner) AS owner
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname IN ('idn','secu','comm','data','pr_deployment') AND c.relkind='S'
+       WHERE n.nspname IN ('idn','secu','comm','data','billing','pr_deployment') AND c.relkind='S'
   LOOP
     IF item.owner NOT IN ('pocketrankingsaccount','pocketrankings_migrator') THEN
       RAISE EXCEPTION 'Unexpected sequence owner in product database';
@@ -60,7 +60,7 @@ BEGIN
   END LOOP;
   FOR item IN SELECT n.nspname,p.proname,pg_get_function_identity_arguments(p.oid) AS arguments,
                            pg_get_userbyid(p.proowner) AS owner
-       FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('idn','secu','comm','data','pr_deployment')
+       FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('idn','secu','comm','data','billing','pr_deployment')
   LOOP
     IF item.owner NOT IN ('pocketrankingsaccount','pocketrankings_migrator') THEN
       RAISE EXCEPTION 'Unexpected routine owner in product database';

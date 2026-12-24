@@ -80,6 +80,7 @@ builder.Services.AddSingleton<TournamentCatalogStore>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode=429;
+    options.AddConcurrencyLimiter("billing-webhook",limit=>{limit.PermitLimit=8;limit.QueueLimit=0;});
     options.AddConcurrencyLimiter("tournament-catalog",limit=>{limit.PermitLimit=32;limit.QueueLimit=0;});
 });
 builder.Services.AddSingleton<PrivacyDeliveryStore>();
@@ -88,6 +89,21 @@ builder.Services.AddHttpClient("PrivacyDelivery",client=>client.Timeout=TimeSpan
 builder.Logging.AddFilter("System.Net.Http.HttpClient.PrivacyDelivery",LogLevel.Warning);
 builder.Services.AddHostedService<PrivacyDeliveryWorker>();
 builder.Services.AddSingleton<CustomerProductLifecycleService>();
+builder.Services.AddSingleton<BillingOptions>();
+builder.Services.AddSingleton<BillingReferenceProtector>();
+builder.Services.AddSingleton<BillingStore>();
+builder.Services.AddSingleton<FixturePaymentProvider>();
+builder.Services.AddSingleton<StripeTestPaymentProvider>();
+builder.Services.AddSingleton<IPaymentProvider>(services => services.GetRequiredService<BillingOptions>().Mode switch
+{
+    "fixture" => services.GetRequiredService<FixturePaymentProvider>(),
+    "stripe_test" => services.GetRequiredService<StripeTestPaymentProvider>(),
+    _ => new DisabledPaymentProvider()
+});
+builder.Services.AddHttpClient("BillingStripe",client => client.Timeout=TimeSpan.FromSeconds(12))
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
+builder.Logging.AddFilter("System.Net.Http.HttpClient.BillingStripe",LogLevel.Warning);
+builder.Services.AddHostedService<BillingWorker>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -126,6 +142,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 var app = builder.Build();
 _ = app.Services.GetRequiredService<PrivacyDeliveryOptions>();
 _ = app.Services.GetRequiredService<TournamentCatalogOptions>();
+_ = app.Services.GetRequiredService<BillingOptions>();
 if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
 // Production validates the independently migrated schema and restricted role before serving requests.

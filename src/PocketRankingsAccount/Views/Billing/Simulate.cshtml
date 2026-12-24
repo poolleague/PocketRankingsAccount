@@ -1,0 +1,10 @@
+@model PocketRankingsAccount.Models.BillingOrder
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><meta name="description" content="Secure Pocket Rankings Account subscription management." /><link rel="icon" type="image/svg+xml" href="/favicon.svg" /><title>Test checkout · Pocket Rankings</title><link rel="stylesheet" href="/css/billing.css" /></head>
+<body><main><a href="/Account/Billing">← Subscriptions</a><h1>Test checkout</h1>
+<section class="panel"><h2>@Model.Slug</h2><p>Monthly rate <strong>$5.99</strong>.</p>
+@if(Model.PercentOff>0){<p>First invoice discount @Model.PercentOff%.</p>}
+<p>Simulated first invoice <strong>@((Math.Round(599*(100-Model.PercentOff)/100m,MidpointRounding.AwayFromZero)/100m).ToString("$0.00"))</strong></p>
+<p>This fixture confirms payment without using a real payment instrument or creating public infrastructure.</p>
+<form method="post" action="/Account/Billing/Simulate/@Model.Id">@Html.AntiForgeryToken()<button type="submit">Confirm simulated payment</button></form>
+</section></main></body></html>

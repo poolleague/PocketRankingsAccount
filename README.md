@@ -86,3 +86,5 @@ Version 0.9.0 implements disabled-by-default installation-level privacy dispatch
 Version 0.10.0 adds an opt-in Tournament directory, available through a disabled-by-default read endpoint and an audited Account Owner listing page. Existing installations remain private by default. Public catalog access is independent of organizer authorization and contains only the display name and canonical Tournament link. Website is a separate application.
 
 Database hosting: the one-shot migration service reuses existing idempotent schema contracts and stamps its exact release marker. The normal application validates the restricted runtime identity and marker before startup. See docs/PRODUCTION_HOSTING.md.
+
+The authenticated Tournament billing workflow in this candidate is test-only, disabled by default, and uses Account-owned payment history, coupon capacity and signed provider decisions. A dry-run provisioning plan can be validated without allocating real customer resources. See docs/PRODUCTION_HOSTING.md for activation and protected recovery.

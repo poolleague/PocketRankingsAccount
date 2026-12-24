@@ -390,6 +390,7 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         command.ExecuteNonQuery();
         PrivacyDeliveryStore.EnsureSchema(connection);
         TournamentCatalogStore.EnsureSchema(connection);
+        BillingStore.EnsureSchema(connection);
     }
 
     // Resolves only ready, enabled installations; URL validation remains at the Account security boundary.
@@ -401,9 +402,10 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT product_type,installation_key,identity_callback_url
-            FROM data.product_installations
+            FROM data.product_installations i
             WHERE product_type=@product_type AND installation_key=@installation_key
               AND lifecycle_status='ready' AND access_disabled_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id WHERE bm.installation_id=i.installation_id AND (b.status<>'active' OR b.paid_until IS NULL OR b.paid_until<=CURRENT_TIMESTAMP))
               AND length(trim(identity_callback_url))>0
             """;
         command.Parameters.AddWithValue("product_type", productType);
@@ -428,7 +430,10 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
             JOIN idn.entitlements ent ON ent.person_id=p.person_id AND ent.product_type='tournament'
             WHERE i.product_type='tournament' AND i.installation_key=@installation AND p.person_id=@person
               AND i.lifecycle_status='ready' AND i.access_disabled_at IS NULL
-              AND ent.granted_at<=@now AND (ent.expires_at IS NULL OR ent.expires_at>@now)
+              AND NOT EXISTS (SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id WHERE bm.installation_id=i.installation_id AND (b.status<>'active' OR b.paid_until IS NULL OR b.paid_until<=CURRENT_TIMESTAMP))
+              AND ((ent.granted_at<=@now AND (ent.expires_at IS NULL OR ent.expires_at>@now))
+                   OR EXISTS(SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id
+                       WHERE bm.installation_id=i.installation_id AND b.owner_person_id=p.person_id AND b.status='active' AND b.paid_until>@now))
               AND EXISTS (SELECT 1 FROM data.organizer_access_keys k WHERE k.installation_id=i.installation_id
                           AND k.revoked_at IS NULL AND k.valid_from<=@now AND k.valid_until>@now)
             """, connection);
@@ -458,7 +463,10 @@ public class AccountRepository : IPlayerDataPrivacyStore, IAccountEmailAccessSto
                 AND tok.account_generation=c.security_generation
             WHERE i.product_type='tournament' AND i.installation_key=@installation AND p.person_id=@person
               AND i.lifecycle_status='ready' AND i.access_disabled_at IS NULL
-              AND ent.granted_at<=@now AND (ent.expires_at IS NULL OR ent.expires_at>@now)
+              AND NOT EXISTS (SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id WHERE bm.installation_id=i.installation_id AND (b.status<>'active' OR b.paid_until IS NULL OR b.paid_until<=CURRENT_TIMESTAMP))
+              AND ((ent.granted_at<=@now AND (ent.expires_at IS NULL OR ent.expires_at>@now))
+                   OR EXISTS(SELECT 1 FROM billing.managed_installations bm JOIN billing.orders b ON b.id=bm.order_id
+                       WHERE bm.installation_id=i.installation_id AND b.owner_person_id=p.person_id AND b.status='active' AND b.paid_until>@now))
               AND k.revoked_at IS NULL AND k.valid_from<=@now AND k.valid_until>@now
             """, connection) { CommandTimeout = 3 };
         command.Parameters.AddWithValue("installation", request.Installation);

@@ -19,6 +19,8 @@ public sealed class AccountReadinessCheck(IConfiguration configuration) : IHealt
                     AND to_regclass('data.organizer_access_keys') IS NOT NULL
                     AND to_regclass('data.privacy_delivery_targets') IS NOT NULL
                     AND to_regclass('data.privacy_delivery_attempts') IS NOT NULL
+                    AND to_regclass('billing.orders') IS NOT NULL
+                    AND to_regclass('billing.provisioning_jobs') IS NOT NULL
                 """, connection) { CommandTimeout = 2 };
             return await command.ExecuteScalarAsync(cancellationToken) is true
                 ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("Account schema unavailable.");
