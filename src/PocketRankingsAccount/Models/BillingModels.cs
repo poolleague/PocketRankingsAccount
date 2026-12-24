@@ -11,7 +11,7 @@ public static class TournamentBillingPlan
 
 public sealed record BillingOrder(Guid Id, Guid Owner, string Slug, string Provider, string Status,
     Guid? CouponId, int PercentOff, DateTimeOffset CreatedAt, DateTimeOffset? PaidUntil,
-    string? SubscriptionReference = null, string? CustomerReference = null, string? ProvisioningStatus = null, string DecisionCode = "", string? CheckoutReference = null);
+    string? SubscriptionReference = null, string? CustomerReference = null, string? ProvisioningStatus = null, string DecisionCode = "", string? CheckoutReference = null, string? ProvisionedOrigin = null);
 public sealed record BillingInvoice(Guid Id, Guid OrderId, int Amount, int Refunded, DateTimeOffset PaidAt,
     DateTimeOffset PeriodEnd, string Status, string? PaymentReference = null);
 public sealed record BillingCoupon(Guid Id, string Hint, int Percent, int Maximum, int Used, DateTimeOffset ExpiresAt, bool Enabled);

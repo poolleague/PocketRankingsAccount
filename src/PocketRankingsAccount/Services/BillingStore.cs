@@ -4,7 +4,7 @@ using PocketRankingsAccount.Models;
 namespace PocketRankingsAccount.Services;
 
 // Account alone coordinates subscription, invoice, entitlement and provisioning state.
-public sealed partial class BillingStore(IConfiguration configuration,BillingOptions options,BillingReferenceProtector protector)
+public sealed partial class BillingStore(IConfiguration configuration,BillingOptions options,BillingReferenceProtector protector, ProvisioningOptions provisioning)
 {
     private readonly string connectionString=configuration.GetConnectionString("PostgresDatabase")!;
     private const string Columns="o.id,o.owner_person_id,o.slug,o.provider,o.status,o.coupon_id,o.percent_off,o.created_at,o.paid_until,o.subscription_cipher,o.customer_cipher,j.status,o.decision_code,o.checkout_cipher";
@@ -24,7 +24,9 @@ public sealed partial class BillingStore(IConfiguration configuration,BillingOpt
     private BillingOrder ReadOrder(NpgsqlDataReader r,bool secrets=false)=>new(r.GetGuid(0),r.GetGuid(1),r.GetString(2),r.GetString(3),r.GetString(4),
         r.IsDBNull(5)?null:r.GetGuid(5),r.GetInt32(6),Time(r,7),r.IsDBNull(8)?null:Time(r,8),
         secrets&&!r.IsDBNull(9)?protector.Unprotect("subscription",r.GetString(9)):null,
-        secrets&&!r.IsDBNull(10)?protector.Unprotect("customer",r.GetString(10)):null,r.IsDBNull(11)?null:r.GetString(11),r.GetString(12),secrets&&!r.IsDBNull(13)?protector.Unprotect("checkout",r.GetString(13)):null);
+        secrets&&!r.IsDBNull(10)?protector.Unprotect("customer",r.GetString(10)):null,r.IsDBNull(11)?null:r.GetString(11),r.GetString(12),secrets&&!r.IsDBNull(13)?protector.Unprotect("checkout",r.GetString(13)):null,
+        provisioning.Enabled && !r.IsDBNull(11) && r.GetString(11)=="ready" && r.GetString(4)=="active"
+            && !r.IsDBNull(8) && Time(r,8)>DateTimeOffset.UtcNow ? provisioning.Origin(r.GetString(2)) : null);
     private async Task<BillingOrder?> Order(NpgsqlConnection c,NpgsqlTransaction? tx,Guid id,bool locked,bool secrets,CancellationToken ct,Guid? owner=null)
     {
         var args=new List<(string,object?)>{("id",id)};

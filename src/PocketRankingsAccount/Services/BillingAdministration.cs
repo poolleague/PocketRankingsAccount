@@ -81,6 +81,11 @@ public sealed partial class BillingStore
         await using(var cmd=Command(c,tx,"SELECT m.order_id FROM data.product_installations i JOIN billing.managed_installations m ON m.installation_id=i.installation_id JOIN billing.orders o ON o.id=m.order_id WHERE i.lifecycle_status='retention_61_days' AND i.deletion_due_at<=now() AND NOT i.legal_hold_active ORDER BY i.deletion_due_at LIMIT 10 FOR UPDATE OF o SKIP LOCKED"))
         await using(var r=await cmd.ExecuteReaderAsync(ct)){while(await r.ReadAsync(ct))due.Add(r.GetGuid(0));}
         foreach(var id in due)await Transition(c,tx,id,"retention_61_days","deletion_due","retention_elapsed",ct);
+        if (provisioning.Enabled)
+        {
+            await tx.CommitAsync(ct);
+            return;
+        }
         var jobs=new List<(Guid Id,string Slug)>();
         await using(var cmd=Command(c,tx,"SELECT j.order_id,o.slug FROM billing.provisioning_jobs j JOIN billing.orders o ON o.id=j.order_id JOIN data.product_installations i ON i.installation_id=o.id WHERE j.status='queued' AND o.provider=@provider AND o.status='active' AND o.paid_until>now() AND i.lifecycle_status='provisioning_queued' ORDER BY j.updated_at LIMIT 10 FOR UPDATE OF j SKIP LOCKED",("provider",options.Mode)))
         await using(var r=await cmd.ExecuteReaderAsync(ct)){while(await r.ReadAsync(ct))jobs.Add((r.GetGuid(0),r.GetString(1)));}

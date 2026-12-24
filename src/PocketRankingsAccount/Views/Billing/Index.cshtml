@@ -24,7 +24,9 @@ else{
         <p><strong>@(order.Status switch {"pending"=>"Checkout pending","active"=>"Payment recorded","past_due"=>"Payment required","cancelled"=>"Cancelled","refunded"=>"Refunded","attention"=>"Needs support attention","expired"=>"Checkout expired",_=>"Unavailable"})</strong>
         @if(order.PaidUntil.HasValue){<span> · Paid through @order.PaidUntil.Value.ToString("yyyy-MM-dd") UTC</span>}</p>
         @if(order.ProvisioningStatus=="dry_run_complete"){<p>Installation plan verified. Actual infrastructure activation is pending.</p>}
-        else if(order.ProvisioningStatus=="queued"){<p>Your installation plan is queued.</p>}
+        else if(order.ProvisioningStatus is "queued" or "installing"){<p>Your Tournament installation is being prepared.</p>}
+        else if(order.ProvisionedOrigin is not null){<p><a href="@order.ProvisionedOrigin">Open Tournament</a></p>}
+        else if(order.ProvisioningStatus=="attention"){<p>Installation setup needs attention. Contact support.</p>}
         @if(order.Status=="past_due"){<p>Please update payment or contact support.</p>}
         @if(order.Status=="pending"){<p>To resume, enter the same Tournament name and coupon in checkout.</p>}
         @if(order.Status is "active" or "past_due"){

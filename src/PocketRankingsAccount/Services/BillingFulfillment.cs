@@ -64,7 +64,7 @@ public sealed partial class BillingStore
         {
             if(await Scalar(c,tx,"SELECT billing.create_installation(@id)",ct,("id",order.Id)) is not true)return false;
             await Transition(c,tx,order.Id,"purchase_confirmed","entitlement_recorded","entitlement_recorded",ct);
-            await Transition(c,tx,order.Id,"entitlement_recorded","provisioning_queued","queued_dry_run",ct);
+            await Transition(c,tx,order.Id,"entitlement_recorded","provisioning_queued",provisioning.Enabled?"queued_host":"queued_dry_run",ct);
             await Execute(c,tx,"INSERT INTO billing.provisioning_jobs(order_id,status) VALUES(@id,'queued') ON CONFLICT DO NOTHING",ct,("id",order.Id));
         }
         else if(current is string state&&state=="retention_61_days")
@@ -73,7 +73,12 @@ public sealed partial class BillingStore
             var resume=await Scalar(c,tx,"SELECT resume_state FROM billing.orders WHERE id=@id",ct,("id",order.Id)) as string;
             if(eligible is not true||resume is not ("ready" or "provisioning_queued"))return false;
             await Transition(c,tx,order.Id,state,resume,"payment_recovered",ct);
-            if(resume=="provisioning_queued")await Execute(c,tx,"UPDATE billing.provisioning_jobs SET status='queued',updated_at=now() WHERE order_id=@id AND status='cancelled'",ct,("id",order.Id));
+            if (resume == "provisioning_queued")
+                await Execute(c, tx, """
+                    UPDATE billing.provisioning_jobs SET status='queued',execution_attempts=0,retry_at=now(),
+                        lease_hash=NULL,lease_until=NULL,failure_code='',updated_at=now()
+                    WHERE order_id=@id AND status IN ('cancelled','suspending','retained','attention','dry_run_complete')
+                    """, ct, ("id", order.Id));
         }
         else if(current is not ("ready" or "provisioning_queued" or "infrastructure_created" or "migrating" or "validating"))return false;
         return true;
@@ -100,17 +105,24 @@ public sealed partial class BillingStore
     }
 
     // Expiration, cancellation and refund all withdraw the exact installation and preserve a recoverable retention period.
-    private static async Task Suspend(NpgsqlConnection c,NpgsqlTransaction tx,BillingOrder order,string status,DateTimeOffset at,CancellationToken ct)
+    private async Task Suspend(NpgsqlConnection c,NpgsqlTransaction tx,BillingOrder order,string status,DateTimeOffset at,CancellationToken ct)
     {
         var current=await Scalar(c,tx,"SELECT i.lifecycle_status FROM data.product_installations i JOIN billing.managed_installations m ON m.installation_id=i.installation_id WHERE m.order_id=@id",ct,("id",order.Id)) as string;
         if(current is not null&&current is not ("retention_61_days" or "deletion_due" or "deleting" or "deleted"))
         {
-            var resume=current=="ready"?"ready":"provisioning_queued";
+            var resume=current=="ready"&&!provisioning.Enabled?"ready":"provisioning_queued";
             await Execute(c,tx,"UPDATE billing.orders SET resume_state=@resume WHERE id=@id",ct,("resume",resume),("id",order.Id));
             await Transition(c,tx,order.Id,current,"retention_61_days","billing_"+status,ct,at);
         }
         await Execute(c,tx,"UPDATE billing.orders SET status=@status,last_event_at=GREATEST(last_event_at,@at),updated_at=now(),decision_code=@status WHERE id=@id",ct,("id",order.Id),("status",status),("at",at.UtcDateTime));
-        await Execute(c,tx,"UPDATE billing.provisioning_jobs SET status='cancelled',updated_at=now() WHERE order_id=@id AND status='queued'",ct,("id",order.Id));
+        if (provisioning.Enabled)
+            await Execute(c, tx, """
+                UPDATE billing.provisioning_jobs SET status='suspending',execution_attempts=0,retry_at=now(),
+                    lease_hash=NULL,lease_until=NULL,failure_code='',updated_at=now()
+                WHERE order_id=@id AND status NOT IN ('suspending','retained')
+                """, ct, ("id", order.Id));
+        else
+            await Execute(c,tx,"UPDATE billing.provisioning_jobs SET status='cancelled',updated_at=now() WHERE order_id=@id AND status='queued'",ct,("id",order.Id));
         await RefreshEntitlement(c,tx,order.Owner,ct);
         await Audit(c,tx,null,"system","billing_"+status,order.Id,"Verified billing state",ct);
     }

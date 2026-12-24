@@ -81,6 +81,7 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode=429;
     options.AddConcurrencyLimiter("billing-webhook",limit=>{limit.PermitLimit=8;limit.QueueLimit=0;});
+    options.AddConcurrencyLimiter("provisioning-agent",limit=>{limit.PermitLimit=4;limit.QueueLimit=0;});
     options.AddConcurrencyLimiter("tournament-catalog",limit=>{limit.PermitLimit=32;limit.QueueLimit=0;});
 });
 builder.Services.AddSingleton<PrivacyDeliveryStore>();
@@ -90,6 +91,7 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient.PrivacyDelivery",LogLevel.
 builder.Services.AddHostedService<PrivacyDeliveryWorker>();
 builder.Services.AddSingleton<CustomerProductLifecycleService>();
 builder.Services.AddSingleton<BillingOptions>();
+builder.Services.AddSingleton<ProvisioningOptions>();
 builder.Services.AddSingleton<BillingReferenceProtector>();
 builder.Services.AddSingleton<BillingStore>();
 builder.Services.AddSingleton<FixturePaymentProvider>();
@@ -143,6 +145,7 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<PrivacyDeliveryOptions>();
 _ = app.Services.GetRequiredService<TournamentCatalogOptions>();
 _ = app.Services.GetRequiredService<BillingOptions>();
+_ = app.Services.GetRequiredService<ProvisioningOptions>();
 if (hostingSecurity is not null) ProductionHostingSecurity.VerifyKeyRing(app.Services);
 
 // Production validates the independently migrated schema and restricted role before serving requests.

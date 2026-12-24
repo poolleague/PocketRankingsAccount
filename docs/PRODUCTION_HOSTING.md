@@ -1,6 +1,6 @@
 # Account Production-mode hosting
 
-Version 0.12.1 development candidate. Run private Sandbox certification
+Version 0.13.0 development candidate. Run private Sandbox certification
 before any Production launch. This manifest is an operational contract; it
 does not authorize DNS, live secrets, provider activation or Production changes.
 
@@ -179,3 +179,11 @@ The dry-run queue stores immutable installation scope and expected host/project,
 ## .NET 10 LTS upgrade
 
 Use the official .NET 10 SDK and ASP.NET Core Linux images (Ubuntu-based defaults). The separately pinned product image retains non-root hosting and the existing session key ring/certificate contract. Version-lock the release image and keep the supported .NET 10 servicing patch current. The upgrade adds no service or paid dependency. Preserve existing keys and protected recovery evidence before changing application images. On an upgrade, stop the normal app and run the exact 0.12.1 migration entrypoint with the existing migration credential before recreating the app. For an approved rollback of this runtime-only change, quiesce the app, retain a protected backup and rerun the previous 0.12.0 image's migration entrypoint before opening the previous app. The marker changes; the schema does not.
+
+## 0.13.0 isolated host provisioning
+
+The default runtime retains the prior dry-run behavior. Host execution requires Billing fixture mode, Provisioning__Enabled=true, a fixed Provisioning__ImageId, Provisioning__PrivateHost matching the private Organizer host, and Provisioning__PublicPort matching the fixture catalog. Store independent 32-byte base64 Provisioning__ExecutorKey and Provisioning__RouteKey values in the protected Account mount. Give the executor key only to the host runner and the route key only to the dedicated fixture gateway. Account has no Docker access.
+
+Public ingress refuses /internal/*. The dedicated loopback gateway admits only private claim/report requests and the existing Organizer decision. It checks route access over the restricted Account network using the private Host and separate route credential. An unavailable gate fails closed. Never log signed headers, lease bodies, credentials or provider references.
+
+Use the separate Platform provisioning runbook for capacity checks, immutable template and image selection, per-installation keys, backup, retry and rollback. Before any approved deployment change, take a protected backup and verify recovery. Old images cannot consume host execution states without a reconciled predecessor restore or forward fix. Public routing, cloud allocation, live providers and production promotion remain separately gated.
