@@ -70,3 +70,7 @@
 ## 0.12.0
 
 - Add isolated test-only recurring Tournament billing, verified provider events, coupon management, audited full refunds, per-installation paid periods and durable dry-run provisioning. Preserve migration/runtime role separation through guarded registry functions.
+
+## 0.12.1
+
+- Upgrade application and test projects, Linux SDK/runtime images and CI to .NET 10 LTS. Pin the 10.0 SDK feature line; replace deprecated trusted-network and PKCS#12 certificate-loading APIs. Preserve product data and encrypted session-key compatibility.
