@@ -1,8 +1,8 @@
 # Current Release Handoff
 
-Branch: `codex/dotnet10-upgrade` (stacked on the billing candidate)
-Development version: 0.12.1
-Deployment: .NET 10 development candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
+Branch: `codex/isolated-tournament-provisioning` (stacked on the .NET 10 upgrade)
+Development version: 0.13.0
+Deployment: host provisioning candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
 
@@ -182,3 +182,15 @@ The approved phase supports full invoice refunds, provider-hosted subscription m
 - Final local image ID: `sha256:843cc2028bfc6275fc4efd4d168a35750eeeec8a8fd7cdc63dfc130fb9ab6284`. This upgrade has local Production-mode acceptance only. Actual remote certification and public promotion require approval of the changed candidate.
 
 A new .NET 10 account-authenticated fictional test checkout and cancellation passed. Account login mobile Lighthouse scored 100 in all four standard categories. See the Platform readiness roadmap for the consolidated current audit evidence.
+
+## 0.13.0 isolated Tournament host execution
+
+The approved fixture mode combines signed private claims and reports, durable nonce replay protection, five-minute renewable leases, bounded retry, exact paid-window gating and a separate local host executor. Billing and the Administrator page show setup status and password-confirmed retry. A private gateway checks current access before forwarding. Host execution is disabled by default and helper infrastructure remains outside Account.
+
+- Final SDK 10 Release tests passed 101/101. NuGet audit found no known vulnerable packages from configured sources. Final Account image ID sha256:5fdcce4d66d750eba278ed5a34257a1626b7edb93d5da19498f7223568303754. The exact Tournament 0.13.1 image remains sha256:6d280275bb3b540ebeed66795b7d1f9aa73722ce7722337e0eb553a237d5ea4d.
+- Local TLS fixture upgraded the 0.12.1 Account predecessor with the paid dry-run order and two verified fictional identities. The exact repeated schema migration, direct runtime lifecycle denial, mode-0600 Account pre/post backup restore, denied runtime access to recovery databases, unsigned/modified/replayed request refusal, one concurrent claim, ordered reports and expired lease denial passed.
+- Verified two independent paid Owner sessions, actual event creation and separate database inventories, optional catalog publication, a cancellation race, five-attempt capacity cap, non-admin retry denial and password-confirmed audited retry completing a further installation. The paid route and catalog were withdrawn before host suspension. Retained backup checksum matched and protected restore recovered the original private event. The 61-day clock and legal-hold eligibility checks preserved resources.
+- Desktop 1440x900, portrait 390x844 and landscape 844x390 verified billing, keyboard link navigation, public Tournament and Organizer views. Mobile Lighthouse Performance, Accessibility and Best Practices were 100 for Account billing and Tournament directory. SEO was 60 on the private noindex billing page and 100 on the Tournament directory.
+- The corrected final image returned 503 with the database unavailable, recovered the authorized route on restart, and passed 60/60 gated local reads at concurrency six with 8.2 ms median, 18.9 ms p95 and 26.5 ms maximum.
+
+These are local fictional results. Remote Sandbox verification, live provider activation, any physical deletion and public deployment require separately approved work.

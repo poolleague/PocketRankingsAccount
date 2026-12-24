@@ -124,6 +124,16 @@ public sealed class BillingController(BillingOptions options,BillingStore store,
         catch(BillingProviderException){await store.MarkCancellationAttentionAsync(Person,order.Id,false,ct);return AdminBack("Refund confirmed; recurring cancellation requires attention.");}
     }
 
+    [HttpPost("Admin/RetryProvisioning"), RequestSizeLimit(8192)]
+    public async Task<IActionResult> RetryProvisioning(BillingAdminInput input, CancellationToken cancellationToken)
+    {
+        if (!Admin) return Forbid();
+        if (!ModelState.IsValid || !password.VerifyCurrentPassword(Person, input.CurrentPassword))
+            return AdminBack("Confirm with your current password.");
+        return AdminBack(await store.RetryProvisioningAsync(Person, input.Id, cancellationToken)
+            ? "Installation retry queued." : "This installation is unavailable for retry.");
+    }
+
     [HttpPost("Admin/RetryCancellation"),RequestSizeLimit(8192)]
     public async Task<IActionResult> RetryCancellation(BillingAdminInput input,CancellationToken ct)
     {

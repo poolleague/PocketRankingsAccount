@@ -86,7 +86,7 @@ public sealed partial class BillingStore
               IF NOT FOUND OR registry.lifecycle_status<>p_from THEN RETURN false; END IF;
               IF item.status='active' AND item.paid_until>now() AND
                  ((p_from='purchase_confirmed' AND p_to='entitlement_recorded' AND p_reason='entitlement_recorded') OR
-                  (p_from='entitlement_recorded' AND p_to='provisioning_queued' AND p_reason='queued_dry_run'))
+                  (p_from='entitlement_recorded' AND p_to='provisioning_queued' AND p_reason IN ('queued_dry_run','queued_host')))
               THEN allowed:=true;
               ELSIF p_to='retention_61_days' AND p_from NOT IN ('retention_61_days','deletion_due','deleting','deleted') AND
                   p_reason IN ('billing_past_due','billing_cancelled','billing_refunded','billing_attention') AND p_at IS NOT NULL AND p_at<=now()+interval '5 minutes'
@@ -110,5 +110,6 @@ public sealed partial class BillingStore
             REVOKE ALL ON FUNCTION billing.create_installation(uuid),billing.transition_installation(uuid,text,text,text,timestamptz) FROM PUBLIC;
             """,connection);
         command.ExecuteNonQuery();
+        EnsureProvisioningSchema(connection);
     }
 }

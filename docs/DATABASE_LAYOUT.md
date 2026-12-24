@@ -71,3 +71,13 @@ The migration introduces the Account-owned billing schema. All UUIDs are applica
 The existing idn.entitlements and data.product_installations/history contracts are reused. The runtime role retains catalog-column-only UPDATE on installations, cannot directly change lifecycle fields, cannot insert mapping/history or alter schema, and receives explicit billing table DML/sequence grants. Additive migration preserves all predecessor data; release marker changes to 0.12.0. Keep protected pre-upgrade recovery evidence. A forward correction must preserve payment and refund evidence. Restoring an old database after real payments would require verified provider reconciliation before any reopening.
 
 Version 0.12.1 preserves the existing schema and grants. The one-shot migration advances only the release marker in `pr_deployment.schema_contract`; the runtime remains read-only for this contract.
+
+## 0.13.0 host execution
+
+The additive migration extends billing.provisioning_jobs with execution_attempts, lease_hash, lease_until, retry_at, failure_code and backup_sha256. Existing attempts and dry-run evidence remain intact. A lease records only a one-way purpose-separated digest, expires after five minutes and is cleared on completion, cancellation or fault. An index on retry_at and order_id covers claimable job states.
+
+billing.provisioning_nonces records a request UUID and expires_at for bounded replay prevention. An expiry index supports small cleanup batches. Runtime receives INSERT and DELETE on nonce rows and SELECT through the existing read contract. The migration-owned release marker is 0.13.0.
+
+billing.advance_host_installation is a migration-owned function with a fixed pg_catalog search path. It locks the exact managed fixture order, lease and matching installation, checks the paid window, records ordered lifecycle steps and registers the canonical origin, callbacks and Organizer public key at ready. Runtime gets EXECUTE. Direct lifecycle, registry ownership and Organizer-key mutations remain restricted.
+
+The 61-day eligibility and legal-hold checks still run in Account. Suspension preserves the database and backup. Physical deletion requires separate approval. Before rolling back, preserve and reconcile protected billing and installation evidence.

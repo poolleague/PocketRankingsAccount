@@ -74,3 +74,8 @@
 ## 0.12.1
 
 - Upgrade application and test projects, Linux SDK/runtime images and CI to .NET 10 LTS. Pin the 10.0 SDK feature line; replace deprecated trusted-network and PKCS#12 certificate-loading APIs. Preserve product data and encrypted session-key compatibility.
+
+## 0.13.0
+
+- Add a fixture-only host provisioning contract with signed requests, expiring leases, bounded retries, guarded ready registration, payment-aware route access and protected suspension. Keep dry-run behavior when host execution is disabled.
+- Show installation readiness in billing. Allow a verified billing administrator to retry an exhausted installation after confirming their password.

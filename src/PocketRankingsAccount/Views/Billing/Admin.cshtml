@@ -18,6 +18,11 @@
 </article>}</section>
 <section><h2>Subscriptions and operational status</h2>
 @foreach(var order in Model.Orders){<article class="panel"><h3>@order.Slug</h3><p>@order.Status.Replace('_',' ') · @(order.ProvisioningStatus?.Replace('_',' ')??"Awaiting payment")</p>
+@if(order.ProvisioningStatus == "attention"){
+<form method="post" action="/Account/Billing/Admin/RetryProvisioning">@Html.AntiForgeryToken()
+<input type="hidden" name="Id" value="@order.Id" />
+<label for="retry-provision-@order.Id">Current password</label><input id="retry-provision-@order.Id" name="CurrentPassword" type="password" autocomplete="current-password" required />
+<button type="submit">Retry installation setup</button></form>}
 @if(!string.IsNullOrEmpty(order.DecisionCode)){<p class="hint">Status detail @order.DecisionCode.Replace('_',' ')</p>}
 @if(order.Status=="refunded"&&order.DecisionCode!="refund_cancel_confirmed"){
 <form method="post" action="/Account/Billing/Admin/RetryCancellation">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@order.Id" /><label for="retry-@order.Id">Current password</label><input id="retry-@order.Id" name="CurrentPassword" type="password" required autocomplete="current-password" /><label class="check"><input name="Confirm" type="checkbox" value="true" required /> Confirm recurring cancellation</label><button type="submit">Retry provider cancellation</button></form>}

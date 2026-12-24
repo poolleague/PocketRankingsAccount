@@ -7,7 +7,7 @@ internal static class DatabaseRoleSecurity
 {
     internal const string RuntimeRole = "pocketrankings_runtime";
     internal const string MigrationRole = "pocketrankings_migrator";
-    internal const string Version = "0.12.1";
+    internal const string Version = "0.13.0";
     private const string Product = "PocketRankingsAccount";
 
     // Only the one-shot migration command mounts this file. Runtime never receives a schema-owner connection.
@@ -54,6 +54,8 @@ internal static class DatabaseRoleSecurity
             GRANT DELETE ON secu.abuse_windows TO pocketrankings_runtime;
             GRANT UPDATE(catalog_listed,catalog_display_name,updated_at) ON data.product_installations TO pocketrankings_runtime;
             GRANT INSERT ON billing.events TO pocketrankings_runtime;
+            GRANT INSERT,DELETE ON billing.provisioning_nonces TO pocketrankings_runtime;
+            GRANT EXECUTE ON FUNCTION billing.advance_host_installation(uuid,text,text,text,uuid,text) TO pocketrankings_runtime;
             GRANT EXECUTE ON FUNCTION billing.create_installation(uuid),billing.transition_installation(uuid,text,text,text,timestamptz) TO pocketrankings_runtime;
             GRANT INSERT,UPDATE ON billing.orders,billing.coupons,billing.invoices,billing.refunds,billing.provisioning_jobs TO pocketrankings_runtime;
             GRANT SELECT ON pr_deployment.schema_contract TO pocketrankings_runtime;
