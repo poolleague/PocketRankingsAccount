@@ -48,6 +48,7 @@ public sealed class DisabledPaymentProvider : IPaymentProvider
 public sealed class StripeTestPaymentProvider(BillingOptions options,IHttpClientFactory clients) : IPaymentProvider
 {
     public const string ApiVersion="2024-10-28.acacia";
+    public const string ClaimableWebhookApiVersion = "2026-12-16.endive";
     private const string Api="https://api.stripe.com/v1/";
 
     public async Task<CheckoutDestination> CheckoutAsync(BillingOrder order,CancellationToken ct)
@@ -130,7 +131,9 @@ public sealed class StripeTestPaymentProvider(BillingOptions options,IHttpClient
         {
             using var doc=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
             var root=doc.RootElement;
-            if(!IsTest(root)||Text(root,"api_version")!=ApiVersion)throw new BillingProviderException();
+            if (!IsTest(root) || Text(root, "api_version") != options.StripeWebhookApiVersion)
+                throw new BillingProviderException();
+            var modern = options.StripeWebhookApiVersion == ClaimableWebhookApiVersion;
             var id=Text(root,"id");var type=Text(root,"type");
             if(!ValidId(id,"evt_")||!root.TryGetProperty("created",out var created)||!created.TryGetInt64(out var epoch))throw new BillingProviderException();
             var time=DateTimeOffset.FromUnixTimeSeconds(epoch);
@@ -143,14 +146,20 @@ public sealed class StripeTestPaymentProvider(BillingOptions options,IHttpClient
             string? sub=null;bool exception=false;
             switch(type)
             {
-                case "checkout.session.completed": case "invoice.paid": case "invoice.payment_failed":
-                    sub=Text(item,"subscription"); break;
+                case "checkout.session.completed":
+                    sub = Text(item, "subscription");
+                    break;
+                case "invoice.paid": case "invoice.payment_failed":
+                    sub = InvoiceSubscription(item, modern);
+                    break;
                 case "customer.subscription.updated": case "customer.subscription.deleted": sub=Text(item,"id");break;
                 case "charge.refunded": case "charge.dispute.created":
                     exception=true;var charge=item;
-                    if(type=="charge.dispute.created")
+                    if (type == "charge.dispute.created" || modern)
                     {
-                        var chargeId=Text(item,"charge");if(!ValidId(chargeId,"ch_"))return null;
+                        // Current charge snapshots omit the invoice reference. Read the pinned charge when needed.
+                        var chargeId = Text(item, type == "charge.dispute.created" ? "charge" : "id");
+                        if (!ValidId(chargeId, "ch_")) return null;
                         using var ch=await SendAsync(HttpMethod.Get,"charges/"+chargeId,null,null,ct);
                         charge=ch.RootElement.Clone();
                     }
@@ -182,6 +191,15 @@ public sealed class StripeTestPaymentProvider(BillingOptions options,IHttpClient
         }
         catch(Exception error) when(error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {throw new BillingProviderException();}
+    }
+
+    // Stripe's modern invoice event identifies its originating subscription through the parent object.
+    private static string? InvoiceSubscription(JsonElement invoice, bool modern)
+    {
+        if (!modern) return Text(invoice, "subscription");
+        if (!invoice.TryGetProperty("parent", out var parent) || Text(parent, "type") != "subscription_details"
+            || !parent.TryGetProperty("subscription_details", out var details)) return null;
+        return Text(details, "subscription");
     }
 
     private async Task<JsonDocument> SendAsync(HttpMethod method,string path,Dictionary<string,string>? fields,string? key,CancellationToken ct)

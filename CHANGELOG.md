@@ -79,3 +79,8 @@
 
 - Add a fixture-only host provisioning contract with signed requests, expiring leases, bounded retries, guarded ready registration, payment-aware route access and protected suspension. Keep dry-run behavior when host execution is disabled.
 - Show installation readiness in billing. Allow a verified billing administrator to retry an exhausted installation after confirming their password.
+
+## 0.13.1
+
+- Accept Stripe claimable sandbox test credentials alongside standard test keys, while refusing live keys.
+- Validate the exact configured Stripe test webhook format. Use the Endive invoice parent to identify the subscription and keep authoritative API reads pinned to Acacia.

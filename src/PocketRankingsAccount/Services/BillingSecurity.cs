@@ -15,6 +15,7 @@ public sealed class BillingOptions
     public string Domain { get; }
     public string StripeKey { get; }
     public string StripePriceId { get; }
+    public string StripeWebhookApiVersion { get; }
     public string WebhookSecret { get; }
     public byte[] ReferenceKey { get; }
     private readonly HashSet<Guid> admins = [];
@@ -29,6 +30,7 @@ public sealed class BillingOptions
         Domain=(config["Billing:TournamentDomain"]??"tournament.pocketrankings.com").Trim().ToLowerInvariant();
         StripeKey=config["Billing:StripeTestKey"]??"";
         StripePriceId=config["Billing:StripeTestPriceId"]??"";
+        StripeWebhookApiVersion=config["Billing:StripeWebhookApiVersion"]??StripeTestPaymentProvider.ApiVersion;
         WebhookSecret=config["Billing:StripeWebhookSecret"]??"";
         ReferenceKey=[];
         if(!Enabled)return;
@@ -41,13 +43,17 @@ public sealed class BillingOptions
         try { ReferenceKey=Convert.FromBase64String(config["Billing:ReferenceKey"]??""); }
         catch(FormatException) { throw new InvalidOperationException("Billing reference protection key is invalid."); }
         if(ReferenceKey.Length!=32)throw new InvalidOperationException("Billing reference protection requires a 32-byte key.");
-        if(Mode=="stripe_test" && (!(StripeKey.StartsWith("sk_test_",StringComparison.Ordinal)||StripeKey.StartsWith("rk_test_",StringComparison.Ordinal))||
-            !WebhookSecret.StartsWith("whsec_",StringComparison.Ordinal)||WebhookSecret.Length<20||!Regex.IsMatch(StripePriceId,"^price_[A-Za-z0-9_]{1,150}$")))
+        if(Mode=="stripe_test" && (!ValidStripeTestKey(StripeKey)||
+            !WebhookSecret.StartsWith("whsec_",StringComparison.Ordinal)||WebhookSecret.Length<20||!Regex.IsMatch(StripePriceId,"^price_[A-Za-z0-9_]{1,150}$")||
+            StripeWebhookApiVersion is not (StripeTestPaymentProvider.ApiVersion or StripeTestPaymentProvider.ClaimableWebhookApiVersion)))
             throw new InvalidOperationException("Stripe test mode requires test-only credentials.");
         foreach(var value in (config["Billing:AdminPersonIds"]??"").Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
             if(Guid.TryParse(value,out var id))admins.Add(id);else throw new InvalidOperationException("Invalid billing administrator configuration.");
     }
 
+    // Claimable sandbox keys are temporary test credentials and have a distinct restricted prefix.
+    private static bool ValidStripeTestKey(string key) =>
+        Regex.IsMatch(key, @"\A(?:sk|rk|rkcs)_test_[A-Za-z0-9_]{1,255}\z", RegexOptions.CultureInvariant);
     public bool IsAdmin(Guid person)=>Enabled&&admins.Contains(person);
     public static string Slug(string? value)=>(value??"").Trim().ToLowerInvariant();
     public static bool ValidSlug(string value)=>TournamentCatalogOptions.ValidSlug(value)&&!Reserved.Contains(value)&&!value.StartsWith("xn--",StringComparison.Ordinal);

@@ -12,13 +12,13 @@ namespace PocketRankingsAccount.Tests;
 
 public sealed class BillingTests
 {
-    private static BillingOptions Options(string mode="fixture",string origin="https://account.example.test",string? key=null)
+    private static BillingOptions Options(string mode="fixture",string origin="https://account.example.test",string? key=null,string? webhookVersion=null)
     {
         var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
             ["Billing:Mode"]=mode,["Account:PublicOrigin"]=origin,["Billing:TournamentDomain"]="tournament.example.test",
             ["Billing:ReferenceKey"]=Convert.ToBase64String(Enumerable.Repeat((byte)9,32).ToArray()),
             ["Billing:StripeTestKey"]=key??"sk_test_fictional",["Billing:StripeWebhookSecret"]="whsec_fictional_123456789012345678",
-            ["Billing:StripeTestPriceId"]="price_fixture"
+            ["Billing:StripeTestPriceId"]="price_fixture",["Billing:StripeWebhookApiVersion"]=webhookVersion
         }).Build();
         return new(config,new TestEnvironment());
     }
@@ -29,6 +29,29 @@ public sealed class BillingTests
         Assert.Throws<InvalidOperationException>(()=>Options("stripe_test",key:"sk_live_fictional"));
         Assert.Throws<InvalidOperationException>(()=>Options("fixture","https://account.pocketrankings.com"));
         Assert.True(Options("stripe_test").Enabled);
+    }
+
+    [Theory]
+    [InlineData("rk_test_fictional", true)]
+    [InlineData("rkcs_test_fictional", true)]
+    [InlineData("rk_live_fictional", false)]
+    [InlineData("rkcs_live_fictional", false)]
+    [InlineData("rkcs_test_", false)]
+    [InlineData("rkcs_test_fictional ", false)]
+    public void StripeKeysAcceptOnlySupportedTestCredentials(string key, bool accepted)
+    {
+        if (accepted)
+            Assert.True(Options("stripe_test", key: key).Enabled);
+        else
+            Assert.Throws<InvalidOperationException>(() => Options("stripe_test", key: key));
+    }
+    [Fact]
+    public void StripeWebhookVersionIsIndependentOfThePinnedApiReadVersion()
+    {
+        Assert.Equal(StripeTestPaymentProvider.ApiVersion, Options("stripe_test").StripeWebhookApiVersion);
+        Assert.Equal(StripeTestPaymentProvider.ClaimableWebhookApiVersion,
+            Options("stripe_test", webhookVersion: StripeTestPaymentProvider.ClaimableWebhookApiVersion).StripeWebhookApiVersion);
+        Assert.Throws<InvalidOperationException>(() => Options("stripe_test", webhookVersion: "unsupported"));
     }
 
     [Theory]
@@ -118,6 +141,40 @@ public sealed class BillingTests
         var notice=await provider.ParseEventAsync(envelope,Sign(envelope,options.WebhookSecret,now),default);
         Assert.NotNull(notice);Assert.Equal(order,notice.OrderId);Assert.Equal("paid",notice.Kind);Assert.Equal(599,notice.Amount);
         await Assert.ThrowsAsync<BillingProviderException>(()=>provider.ParseEventAsync(envelope,"t=0,v1=bad",default));
+    }
+
+    [Fact]
+    public async Task StripeClaimableInvoiceUsesItsSubscriptionParentAndPinnedSnapshot()
+    {
+        var order = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var options = Options("stripe_test", webhookVersion: StripeTestPaymentProvider.ClaimableWebhookApiVersion);
+        var body = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            id = "evt_claimable", type = "invoice.paid", livemode = false,
+            api_version = StripeTestPaymentProvider.ClaimableWebhookApiVersion, created = now.ToUnixTimeSeconds(),
+            data = new { @object = new { parent = new { type = "subscription_details", subscription_details = new { subscription = "sub_fixture" } } } }
+        });
+        var epoch = now.ToUnixTimeSeconds();
+        var signed = Encoding.UTF8.GetBytes($"{epoch}.").Concat(body).ToArray();
+        var signature = $"t={epoch},v1={Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(options.WebhookSecret), signed))}";
+        var provider = new StripeTestPaymentProvider(options, new Factory(request =>
+        {
+            Assert.Equal(StripeTestPaymentProvider.ApiVersion, request.Headers.GetValues("Stripe-Version").Single());
+            Assert.EndsWith("/subscriptions/sub_fixture", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(JsonSerializer.Serialize(new
+            {
+                id = "sub_fixture", livemode = false, status = "active", customer = "cus_fixture",
+                metadata = new { pr_order = order }, current_period_end = now.AddDays(30).ToUnixTimeSeconds(),
+                items = new { data = new[] { new { quantity = 1, price = new { id = "price_fixture", currency = "usd", unit_amount = 599, recurring = new { interval = "month", interval_count = 1 } } } } },
+                latest_invoice = new { id = "in_fixture", livemode = false, status = "paid", currency = "usd", amount_paid = 449, payment_intent = "pi_fixture" }
+            }));
+        }));
+        var result = await provider.ParseEventAsync(body, signature, default);
+        Assert.NotNull(result);
+        Assert.Equal("paid", result.Kind);
+        Assert.Equal(order, result.OrderId);
+        Assert.Equal(449, result.Amount);
     }
 
     [Fact] public async Task StripeRefundAndCancellationUseExactReferencesAndStableIdempotency()
