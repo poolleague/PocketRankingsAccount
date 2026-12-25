@@ -1,8 +1,8 @@
 # Current Release Handoff
 
-Branch: `codex/isolated-tournament-provisioning` (stacked on the .NET 10 upgrade)
-Development version: 0.13.0
-Deployment: host provisioning candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
+Branch: `codex/stripe-claimable-sandbox` (stacked on isolated Tournament provisioning)
+Development version: 0.13.1
+Deployment: claimable Stripe test candidate uses disposable local Production-mode validation. The previous least-privilege candidate completed private remote certification. Public DNS, Production, tag and GitHub Release remain pending.
 
 Implemented in this candidate: atomic username/password/email signup, masked email status and resend, verified-email requirement for cross-product identity handoffs, neutral email-first password recovery, short-lived one-time recovery-to-reset exchange, session-revoking password reset, provider-neutral disabled/sandbox/SMTP transports, metadata-only delivery history, suppression storage, and durable keyed-hash abuse windows. Sandbox is Development-only and accepts only `example.test`; email defaults to disabled.
 
@@ -194,3 +194,11 @@ The approved fixture mode combines signed private claims and reports, durable no
 - The corrected final image returned 503 with the database unavailable, recovered the authorized route on restart, and passed 60/60 gated local reads at concurrency six with 8.2 ms median, 18.9 ms p95 and 26.5 ms maximum.
 
 These are local fictional results. Remote Sandbox verification, live provider activation, any physical deletion and public deployment require separately approved work.
+
+## 0.13.1 Stripe claimable sandbox acceptance
+
+A disposable local Production-mode Account fixture used an anonymous Stripe sandbox and a signed Stripe CLI 1.57.0 relay. The provider accepted the fixed USD 5.99 monthly test Price and a 25% one-time coupon. Stripe marked the hosted Card Checkout Session complete and paid at USD 4.49. Account accepted the signed Endive events, read the authoritative Acacia subscription snapshot, recorded the invoice and granted the current paid entitlement. The browser harness did not observe the automatic return navigation. The provider's stored return URL matched the private Account billing destination, and the authenticated billing page displayed the confirmed payment.
+
+Additional genuine Stripe sandbox subscriptions verified the USD 5.99 undiscounted amount, independent paid entitlement, customer cancellation and an audited full USD 4.49 Admin refund. The hosted order was also refunded in Account and Stripe confirmed the cancellation. The relay refused unsigned input. It accepted Stripe's signed invoice, cancellation and refund events. No approved fictional test subscription remained active.
+
+Release tests passed 109/109 on .NET 10. The final local image is sha256:e835d159b5497cf6485fd7efd9e4bd3632b15efe41a48b20acc50d784fe7f94f. No paid dependency or schema shape change was introduced. The test used fictional contacts and sandbox payment methods. The real business Stripe account, public activation, and live provider setup remain separate.

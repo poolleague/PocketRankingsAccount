@@ -1,6 +1,6 @@
 # Account Production-mode hosting
 
-Version 0.13.0 development candidate. Run private Sandbox certification
+Version 0.13.1 development candidate. Run private Sandbox certification
 before any Production launch. This manifest is an operational contract; it
 does not authorize DNS, live secrets, provider activation or Production changes.
 
@@ -187,3 +187,11 @@ The default runtime retains the prior dry-run behavior. Host execution requires 
 Public ingress refuses /internal/*. The dedicated loopback gateway admits only private claim/report requests and the existing Organizer decision. It checks route access over the restricted Account network using the private Host and separate route credential. An unavailable gate fails closed. Never log signed headers, lease bodies, credentials or provider references.
 
 Use the separate Platform provisioning runbook for capacity checks, immutable template and image selection, per-installation keys, backup, retry and rollback. Before any approved deployment change, take a protected backup and verify recovery. Old images cannot consume host execution states without a reconciled predecessor restore or forward fix. Public routing, cloud allocation, live providers and production promotion remain separately gated.
+
+## 0.13.1 claimable Stripe sandbox
+
+Place the temporary sandbox test secret in the protected Billing__StripeTestKey file. The accepted prefixes are sk_test_, rk_test_ and rkcs_test_. Use an isolated Account on the existing test-only origin. The $5.99 monthly test Price and the webhook signing secret remain separate protected settings. Never print temporary credentials, claim links, signed webhook payloads or hosted session references in logs or review evidence.
+
+Set Billing__StripeWebhookApiVersion to the exact Stripe event version for the approved relay. Supported versions are 2024-10-28.acacia (default) and 2026-12-16.endive (observed on Stripe's temporary sandbox). Stripe's signed local relay can deliver test callbacks through a loopback ingress. Outbound subscription, invoice, charge and refund API calls retain the pinned 2024-10-28.acacia shape. Event metadata and the browser redirect alone cannot grant access.
+
+Keep live billing and Production provider setup subject to separate approval. This version updates the deployment marker and keeps the same database schema. A previous compatible image requires the corresponding marker through the existing isolated migration entrypoint.
